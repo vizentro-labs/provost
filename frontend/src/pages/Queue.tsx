@@ -195,7 +195,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
         {picked.size > 0 && <BulkBar refs={[...picked]} onClear={() => setPicked(new Set())} onDone={done} />}
         <div className="min-h-0 flex-1 overflow-auto pb-4">
           {unknown && <div className="px-5 py-8 text-mute"><p>This view no longer exists or is not shared with you.</p><Button size="sm" className="mt-3" onClick={() => pick(mode === "queue" ? "mine" : "all")}>Back to my queue</Button></div>}
-          {list.isPending && active && <Loading label="Loading tickets…" className="px-5 py-3" />}
+          {list.isPending && active && <Loading shape="list" label="Loading tickets…" className="px-5 py-3" />}
           {list.isError && <p role="alert" className="px-5 py-3 text-red">{(list.error as Error).message}</p>}
           {empty && (
             <div className="flex flex-col items-start gap-3 px-5 py-8 text-mute">
@@ -249,7 +249,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
               </tbody>
             </table>
           )}
-          {list.hasNextPage && <div className="px-5 pt-3"><Button size="sm" onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>{list.isFetchingNextPage ? "Loading…" : "Load more"}</Button></div>}
+          {list.hasNextPage && <div className="px-5 pt-3"><Button size="sm" onClick={() => list.fetchNextPage()} busy={list.isFetchingNextPage}>{list.isFetchingNextPage ? "Loading…" : "Load more"}</Button></div>}
           {rows.length > 0 && <p className="px-5 pt-3 text-xs text-mute" aria-live="polite">{rows.length}{list.hasNextPage ? "+" : ""} ticket{rows.length === 1 ? "" : "s"} · J and K move through the list, / searches</p>}
         </div>
       </section>

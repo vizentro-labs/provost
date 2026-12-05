@@ -62,7 +62,7 @@ function Form({ w, teams }: { w: Ws; teams: Team[] }) {
         </label>
       </fieldset>
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
-      <Button type="submit" variant="primary" disabled={save.isPending || !dirty}>Save</Button>
+      <Button type="submit" variant="primary" disabled={!dirty} busy={save.isPending}>Save</Button>
     </form>
   );
 }

@@ -117,7 +117,7 @@ function SaveView({ q, onClose, onSaved }: { q: ReportQuery; onClose: () => void
           </label>
           {vis === "team" && <Select className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
           {m.isError && <p className="text-sm text-red">{(m.error as Error).message}</p>}
-          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || m.isPending || (vis === "team" && !team)}>Save view</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || (vis === "team" && !team)} busy={m.isPending}>Save view</Button></div>
         </form>
       </DialogContent>
     </Dialog>
@@ -146,7 +146,7 @@ function AddToDashboard({ q, onClose, onDone }: { q: ReportQuery; onClose: () =>
             <label className="block text-sm font-semibold">Dashboard<Select className={`${selectCls} mt-1 block w-full font-normal`} value={target?.id} onChange={(e) => setId(e.target.value)}>{mine.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>
             <label className="block text-sm font-semibold">Widget title<Input autoFocus className="mt-1 font-normal" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
             {m.isError && <p className="text-sm text-red">{(m.error as Error).message}</p>}
-            <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!title.trim() || m.isPending}>Add</Button></div>
+            <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!title.trim()} busy={m.isPending}>Add</Button></div>
           </form>
         )}
       </DialogContent>

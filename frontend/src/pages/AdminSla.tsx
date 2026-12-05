@@ -112,7 +112,7 @@ function PolicyForm({ initial, calendars, onDone }: { initial: Policy; calendars
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={save.isPending || noTarget || p.kinds.length === 0 || p.priorities.length === 0}>Save target</Button>
+        <Button type="submit" variant="primary" disabled={noTarget || p.kinds.length === 0 || p.priorities.length === 0} busy={save.isPending}>Save target</Button>
       </div>
     </form>
   );
@@ -155,7 +155,7 @@ function CalendarForm({ onDone }: { onDone: () => void }) {
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={save.isPending || windows.some((w) => w.days.length === 0)}>Save business hours</Button>
+        <Button type="submit" variant="primary" disabled={windows.some((w) => w.days.length === 0)} busy={save.isPending}>Save business hours</Button>
       </div>
     </form>
   );

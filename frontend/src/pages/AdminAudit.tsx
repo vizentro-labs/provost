@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { api, token } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { when } from "@/lib/utils";
-import { PageHeader, EmptyState } from "@/components/ui/page";
+import { PageHeader, EmptyState, Loading } from "@/components/ui/page";
 import { Table, Th, Td } from "@/components/ui/table";
 
 type Row = { id: string; actor_id: string | null; token_id: string | null; action: string; entity_type: string; entity_id: string | null; ip: string | null; data: Record<string, unknown>; created_at: string };
@@ -48,6 +48,7 @@ export default function AdminAudit() {
         <Input value={action} onChange={(e) => setAction(e.target.value)} placeholder="For example ticket.linked" className="mt-1" autoComplete="off" spellCheck={false} />
       </label>
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
+      {q.isPending && <Loading shape="table" label="Loading the audit log…" />}
       {q.isSuccess && rows.length === 0 && <EmptyState>Nothing recorded{action ? " for that action" : " yet"}.</EmptyState>}
       {rows.length > 0 && (
         <Table>
@@ -64,7 +65,7 @@ export default function AdminAudit() {
             </tbody>
           </Table>
       )}
-      {q.hasNextPage && <Button className="mt-4" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>{q.isFetchingNextPage ? "Loading…" : "Show more"}</Button>}
+      {q.hasNextPage && <Button className="mt-4" onClick={() => q.fetchNextPage()} busy={q.isFetchingNextPage}>{q.isFetchingNextPage ? "Loading…" : "Show more"}</Button>}
     </div>
   );
 }

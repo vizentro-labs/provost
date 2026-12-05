@@ -1,6 +1,7 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
+import { LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const variants = cva(
@@ -20,9 +21,15 @@ const variants = cva(
     defaultVariants: { variant: "outline", size: "md" },
   },
 );
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof variants> { asChild?: boolean }
-export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, asChild, ...p }, ref) => {
-  const C = asChild ? Slot : "button";
-  return <C ref={ref} className={cn(variants({ variant, size }), className)} {...p} />;
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof variants> { asChild?: boolean; /** Working: shows a spinner and cannot be pressed again. */ busy?: boolean }
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, asChild, busy, disabled, children, ...p }, ref) => {
+  const classes = cn(variants({ variant, size }), className);
+  if (asChild) return <Slot ref={ref} className={classes} {...p}>{children}</Slot>;
+  return (
+    <button ref={ref} className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...p}>
+      {busy && <LoaderCircle size={15} className="animate-spin" aria-hidden />}
+      {children}
+    </button>
+  );
 });
 Button.displayName = "Button";

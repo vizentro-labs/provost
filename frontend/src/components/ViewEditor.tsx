@@ -71,7 +71,7 @@ export function ViewEditor({ initial, existing, onClose, onSaved }: { initial: R
           </section>
 
           {m.isError && <p role="alert" className="text-sm text-red">{(m.error as Error).message}</p>}
-          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || m.isPending || (vis === "team" && !team)}>{existing ? "Save changes" : "Save view"}</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || (vis === "team" && !team)} busy={m.isPending}>{existing ? "Save changes" : "Save view"}</Button></div>
         </form>
       </DialogContent>
     </Dialog>

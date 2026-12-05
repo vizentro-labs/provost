@@ -22,7 +22,7 @@ export function KnowledgeList() {
         <div className="relative w-64"><Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-mute" aria-hidden /><Input aria-label="Search knowledge" placeholder="Search articles…" name="q" autoComplete="off" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {can("kb:write") && <Button variant="primary" asChild><Link to="/knowledge/new"><Plus size={16} aria-hidden />New article</Link></Button>}
       </PageHeader>
-      {isPending && <Loading label="Loading articles…" />}
+      {isPending && <Loading shape="list" label="Loading articles…" />}
       <ul className="flex flex-col">
         {rows.map((a) => (
           <li key={a.id}>

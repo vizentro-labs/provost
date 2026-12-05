@@ -81,7 +81,7 @@ export function ReplyPicker({ current, fillWith, onInsert }: { current: string; 
                 <Select className={cn(selectCls, "mt-1 block w-full font-normal")} value={vis} onChange={(e) => setVis(e.target.value)}><option value="private">Only me</option><option value="team">A team</option>{isAdmin && <option value="workspace">Everyone on staff</option>}</Select></label>
               {vis === "team" && <Select className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
               {save.isError && <p role="alert" className="text-sm text-red">{(save.error as Error).message}</p>}
-              <div className="flex justify-end gap-2"><Button type="button" onClick={() => setSaving(false)}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || save.isPending || (vis === "team" && !team)}>Save reply</Button></div>
+              <div className="flex justify-end gap-2"><Button type="button" onClick={() => setSaving(false)}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || (vis === "team" && !team)} busy={save.isPending}>Save reply</Button></div>
             </form>
           </DialogContent>
         </Dialog>

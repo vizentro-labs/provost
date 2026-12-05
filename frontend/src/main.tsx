@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./index.css";
+import { Loading } from "@/components/ui/skeleton";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import Shell from "@/components/Shell";
 import Login from "@/pages/Login";
@@ -47,7 +48,7 @@ const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, ref
 function SignedIn({ children }: { children: React.ReactNode }) {
   const { me, loading } = useAuth();
   const loc = useLocation();
-  if (loading) return <p className="p-6 text-mute">Loading…</p>;
+  if (loading) return <Loading className="p-6" />;
   if (!me) { rememberDestination(loc.pathname + loc.search); return <Navigate to="/login" replace />; }
   return <>{children}</>;
 }

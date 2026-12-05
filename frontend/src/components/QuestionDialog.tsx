@@ -96,7 +96,7 @@ export function QuestionDialog({ question, initialType = "text", onClose, onSave
           </div>
           <div className="mt-5 flex justify-end gap-2">
             <Button type="button" onClick={onClose}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={!ready || save.isPending}>{question ? "Save question" : "Add question"}</Button>
+            <Button type="submit" variant="primary" disabled={!ready} busy={save.isPending}>{question ? "Save question" : "Add question"}</Button>
           </div>
         </form>
       </DialogContent>

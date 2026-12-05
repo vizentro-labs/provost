@@ -28,7 +28,7 @@ export function CmdbList() {
       <PageHeader title="CMDB">
         <div className="relative w-64"><Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-mute" aria-hidden /><Input aria-label="Search configuration items" placeholder="Search items…" name="q" autoComplete="off" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </PageHeader>
-      {isPending && <Loading label="Loading items…" />}
+      {isPending && <Loading shape="table" label="Loading items…" />}
       {data && rows.length === 0 && <EmptyState>{q ? "No items match that search." : "No configuration items yet."}</EmptyState>}
       {rows.length > 0 && (
         <Table>

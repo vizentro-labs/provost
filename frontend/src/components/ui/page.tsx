@@ -24,6 +24,4 @@ export function EmptyState({ action, className, children }: { action?: React.Rea
   );
 }
 
-export function Loading({ label = "Loading…", className }: { label?: string; className?: string }) {
-  return <p role="status" className={cn("text-mute", className)}>{label}</p>;
-}
+export { Loading } from "@/components/ui/skeleton";
