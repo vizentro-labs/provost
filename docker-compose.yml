@@ -41,7 +41,8 @@ services:
       PROVOST_AI_MODEL: ${PROVOST_AI_MODEL:-}
       PROVOST_AI_BASE_URL: ${PROVOST_AI_BASE_URL:-}
       # Email, SSO and the rest are optional; see backend/README.md for every setting.
-    ports: ["8080:8080"]
+    # Only this machine can reach it. Change the token and database password before opening it to others.
+    ports: ["127.0.0.1:8080:8080"]
     restart: unless-stopped
 
 volumes:

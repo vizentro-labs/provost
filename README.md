@@ -33,7 +33,7 @@
 - **One small binary.** Go and PostgreSQL behind a REST API. The React console is built in and served by the same process: no queue server, no search cluster.
 - **Built for the people who work tickets.** Dense, keyboard friendly, and every status carries an icon and a word, never colour alone.
 - **AI that stays in its lane.** An MCP server lets agents work tickets with their own scoped tokens, and every action is labelled as an agent in the history. The portal assistant runs on **your** AI key and only drafts a ticket: people always review and send.
-- **Self-host or hosted.** The core is open source (AGPL-3.0). Run it yourself, or let us run it.
+- **Self-host today.** The core is open source (AGPL-3.0). A hosted version is coming soon.
 
 ## Features
 
@@ -81,7 +81,7 @@ pvt_localdevonlyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 That signs you in as `admin@example.com`. You get the support console (queue, dashboards, knowledge, admin) and **Get help** in the menu shows what an end user sees.
 
 > [!WARNING]
-> The default token is public. Before anyone else can reach the app, create a `.env` file next to `docker-compose.yml` with
+> The default token is public, so the app only listens on this machine. Before opening it to anyone else, change the port mapping in `docker-compose.yml`, change the database password, and create a `.env` file next to `docker-compose.yml` with
 > `PROVOST_ADMIN_TOKEN=pvt_` followed by at least 43 random characters, and `PROVOST_ADMIN_EMAIL=you@example.com`.
 
 - Data lives in the `pgdata` volume. `docker compose down` keeps it; `docker compose down -v` wipes it.
@@ -118,7 +118,7 @@ Open <http://localhost:8081/>, choose **Sign in with token**, and pick whose eye
 
 What staff use every day is free. What a company's managers and security reviewers ask for is paid. Full details and the reasoning are in [`docs/editions.md`](docs/editions.md).
 
-| Free (AGPL-3.0, self-host or hosted) | Paid (Provost Enterprise Licence) |
+| Free (AGPL-3.0) | Paid (Provost Enterprise Licence) |
 |---|---|
 | Tickets, portal, knowledge base, assets | Custom roles |
 | Forms, routing and automation | SCIM user provisioning |
@@ -127,7 +127,7 @@ What staff use every day is free. What a company's managers and security reviewe
 | SLAs, reports, dashboards, approvals | Support, hosting and high availability |
 | Slack, Teams, Discord, email and webhooks | |
 
-Self-installs unlock paid features with a signed licence key (`PROVOST_LICENCE`), checked offline. The hosted service uses plans instead. Questions: <support@vizentro.com>.
+Self-installs unlock paid features with a signed licence key (`PROVOST_LICENCE`), checked offline. The hosted service, coming soon, will use plans instead. Questions: <support@vizentro.com>.
 
 ## Develop
 
@@ -152,7 +152,7 @@ npm run build     # then rebuild the Go binary
 backend/    Go service: REST API, jobs, notifications, SLA engine, MCP, SSO, migrations
 frontend/   React + Vite + TanStack Query + Tailwind console and portal
 ee/         Source-available paid features (Provost Enterprise Licence)
-docs/       Editions, legal pack, hosted-service terms, research and reports
+docs/       Editions and screenshots
 ```
 
 Design rules for the console live in [`frontend/DESIGN.md`](frontend/DESIGN.md). New files for paid features must be named `ee_*` and carry the licence header; CI checks it with `ee/check-headers.sh`.

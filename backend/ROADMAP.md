@@ -31,32 +31,10 @@ Update this file as items land.
 - [x] MCP OAuth 2.1: RFC 9728/8414 discovery, dynamic client registration, auth code + PKCE (S256), rotating refresh tokens with reuse detection; MCP resources (`provost://ticket|ci|kb/...`) and prompts
 - [~] Generated SDKs: `make sdk` target + validated OpenAPI contract; generators not run here, response schemas still thin (see `sdk/README.md`)
 - [x] Helm chart (`deploy/helm/provost`): values-driven config, secrets, split API/worker, ingress, HPA, PDB; lint/render in CI, not installed on a cluster. Terraform provider was built then removed (YAGNI)
-- [x] `ee/` licence gating (signed licences, grace period, `provost-licence` vendor tool); gated: custom_roles, saml, scim, audit_export. `ee/LICENSE.md` is a placeholder needing counsel
+- [x] `ee/` licence gating (signed licences, grace period, `provost-licence` vendor tool); gated: custom_roles, saml, scim, audit_export.
 - [x] Admin / agent console at `/` (tickets, approvals, knowledge base, admin tables, OAuth consent); read-mostly, no admin editing yet
 
 ## Pre-release verification (done)
 - [x] Docker image built from the real Dockerfile and run read-only, non-root, all capabilities dropped: migrates, serves, console loads, unattended bootstrap works (compose itself not run: no bridge networking in the build sandbox)
 - [x] Load-test errors on an empty database diagnosed: a load-test bug (hard-coded ref), not a server fault; fixed, 0 errors
 - [ ] Not yet: real cluster install of the chart, real MCP client over OAuth, real IdP (Okta/Azure), external security review
-
-## ServiceNow gap programme
-
-Built one tested piece at a time, in this order. `[x]` means built with tests.
-
-- [x] Automation rules: routing, least-busy assignment, notify, SLA warning at 75% and escalation
-- [ ] Request approvals and fulfilment tasks
-- [ ] Satisfaction survey on resolution
-- [ ] Watchers, time tracking
-- [ ] Scheduled report emails, recurring tickets
-- [ ] On-call rotas and paging
-- [ ] Major incident management
-- [ ] Change calendar: blackout windows, clash detection, risk score
-- [ ] Asset lifecycle: warranties, licences, contracts
-- [ ] Monitoring connectors (alerts open incidents)
-- [ ] Asset discovery
-- [ ] Raising tickets from Slack and Teams
-- [ ] AI for staff: summaries, suggested fixes, article drafts, change risk
-- [ ] Other service desks (HR, facilities)
-- [ ] Analytics: trends and process mining
-- [ ] Other languages
-- [ ] Mobile app
