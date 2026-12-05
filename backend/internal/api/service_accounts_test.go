@@ -253,11 +253,9 @@ func TestTokenPolicyRotationAndIPAllowlist(t *testing.T) {
 	}
 	open, _ := mk(map[string]any{"name": "local", "allowed_cidrs": []string{"127.0.0.1", "::1"}})
 	expect(t, do("GET", "/api/v1/me", open.Token, nil), 200, "")
-	// ... including through MCP.
-	if r := do("POST", "/mcp", blocked.Token, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-		"params": map[string]any{"name": "whoami"}}, "X-Forwarded-For", "10.9.9.7"); !strings.Contains(string(r.Body), "isError\":true") {
-		t.Fatalf("MCP must honour the allowlist: %s", r.Body)
-	}
+	// ... including through MCP, which refuses the whole request.
+	expect(t, do("POST", "/mcp", blocked.Token, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": "whoami"}}, "X-Forwarded-For", "10.9.9.7"), 403, "")
 
 	// Rotation: new token inherits settings; old one gets a grace period or dies immediately.
 	var rot tokResp

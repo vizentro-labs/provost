@@ -302,6 +302,9 @@ func (s *Server) mountMCP() {
 		if err != nil {
 			return nil, err
 		}
+		if !p.AllowsIP(s.clientIP(r)) {
+			return nil, mcp.ErrForbidden
+		}
 		return &mcp.Identity{Scopes: p.Scopes}, nil
 	}, s.cfg.MCPAllowedOrigins, "1")
 	m.ResourceMetadata = func(r *http.Request) string { return s.baseURL(r) + "/.well-known/oauth-protected-resource/mcp" }

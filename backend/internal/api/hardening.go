@@ -137,7 +137,7 @@ func (s *Server) patchWorkspace(w http.ResponseWriter, r *http.Request, p *auth.
 				return httpx.Invalid(map[string]string{"sso_enforcement": "configure and activate an SSO provider first, or nobody could sign in"})
 			}
 			var ownPassword bool
-			if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM api_tokens WHERE id=$1 AND name=$2)`, p.TokenID, passwordSession).Scan(&ownPassword); err != nil {
+			if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM api_tokens WHERE id=$1 AND name=$2)`, p.TokenID, auth.PasswordSession).Scan(&ownPassword); err != nil {
 				return err
 			}
 			if p.Kind == "human" && (p.TokenKind == "pat" || ownPassword) && auth.PATBlocked(d.SSOEnforcement, p.Kind, p.Role) {
@@ -152,7 +152,7 @@ func (s *Server) patchWorkspace(w http.ResponseWriter, r *http.Request, p *auth.
 		if d.SSOEnforcement != "off" {
 			if _, err := tx.Exec(r.Context(), `UPDATE api_tokens t SET revoked_at=now() FROM users u
 				WHERE u.id = t.user_id AND t.workspace_id=$1 AND t.name=$2 AND t.kind='session' AND t.revoked_at IS NULL
-				AND ($3 = 'all' OR u.role <> 'admin')`, p.WorkspaceID, passwordSession, d.SSOEnforcement); err != nil {
+				AND ($3 = 'all' OR u.role <> 'admin')`, p.WorkspaceID, auth.PasswordSession, d.SSOEnforcement); err != nil {
 				return err
 			}
 		}
