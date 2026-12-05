@@ -18,6 +18,9 @@ import { ReplyPicker } from "@/components/Replies";
 import { AttachButton, CommentFiles, DraftChips, TicketFiles, useDraftFiles } from "@/components/Files";
 import { useToast } from "@/components/Toast";
 import { describeEvent } from "@/lib/history";
+import { Loading } from "@/components/ui/page";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TicketDetails } from "@/components/TicketDetails";
 
 const list = <T,>(r: any): T[] => (Array.isArray(r) ? r : r?.data ?? []);
 const fmt = (m: number) => { const a = Math.abs(m); return a >= 2880 ? `${Math.round(a / 1440)}d` : a >= 120 ? `${Math.round(a / 60)}h` : `${a}m`; };
@@ -78,7 +81,7 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
     onSuccess: () => { toast(`Took ${number}`); refresh(); }, onError: (e: Error) => setErr(e.message),
   });
 
-  if (t.isPending) return <p className="p-6 text-mute">Loading ticket…</p>;
+  if (t.isPending) return <Loading label="Loading ticket…" className="p-6" />;
   if (t.isError) return <p className="p-6 text-red">{(t.error as Error).message}</p>;
   const k = t.data;
   const articles = list<any>(kb.data).slice(0, 3);
@@ -117,7 +120,9 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
         </div>
       </header>
 
-      <div className="flex flex-col gap-7 px-6 py-6">
+      <div className={cn("px-6 py-6", full && "grid gap-7 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start")}>
+        {full && <TicketDetails t={k} />}
+        <div className="flex min-w-0 flex-col gap-7">
         {k.description && <p className="max-w-[68ch] whitespace-pre-wrap text-[15px] leading-relaxed">{k.description}</p>}
         {k.resolution && (
           <div className="flex gap-3 rounded-xl bg-green-tint p-4 text-green"><Check size={18} className="mt-0.5 shrink-0" aria-hidden />
@@ -137,7 +142,7 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
           <h3 className="mb-3 text-base font-semibold">Activity</h3>
           <ol className="flex flex-col gap-4">
             {log.map((x) => {
-              if (x.kind === "event") return <li key={x.id} className="flex items-center gap-3 pl-1 text-sm text-mute"><span className="grid h-6 w-6 place-items-center"><span className="h-2 w-2 rounded-full bg-line ring-4 ring-white" /></span>{x.e.type === "ticket.attachment_added" ? <span className="flex min-w-0 items-center gap-1.5"><Paperclip size={14} aria-hidden /><span className="truncate">{describeEvent(x.e, (id) => user(id)?.name)}</span></span> : x.e.type === "ticket.sla_breached" ? <span className="flex min-w-0 items-center gap-1.5 text-red"><TriangleAlert size={14} aria-hidden />{describeEvent(x.e, (id) => user(id)?.name)}</span> : <span className="min-w-0 text-pretty">{describeEvent(x.e, (id) => user(id)?.name)}</span>}<span className="ml-auto text-xs">{when(x.at)}</span></li>;
+              if (x.kind === "event") return <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-1 text-sm text-mute"><span className="grid h-6 w-6 place-items-center"><span className="h-2 w-2 rounded-full bg-line ring-4 ring-white" /></span>{x.e.type === "ticket.attachment_added" ? <span className="flex min-w-0 items-center gap-1.5"><Paperclip size={14} aria-hidden /><span className="truncate">{describeEvent(x.e, (id) => user(id)?.name)}</span></span> : x.e.type === "ticket.sla_breached" ? <span className="flex min-w-0 items-center gap-1.5 text-red"><TriangleAlert size={14} aria-hidden />{describeEvent(x.e, (id) => user(id)?.name)}</span> : <span className="min-w-0 flex-1 basis-48 text-pretty">{describeEvent(x.e, (id) => user(id)?.name)}</span>}<span className="ml-auto text-xs">{when(x.at)}</span></li>;
               const a = user(x.c.author_id), agent = a?.kind && a.kind !== "human";
               const mine = x.c.author_id === me?.user?.id;
               return (
@@ -161,11 +166,11 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
             <label htmlFor="note" className="sr-only">Comment</label>
             <Textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={internal ? "Write a note only your team can see…" : "Reply to the requester…"} name="comment" className="min-h-16 border-0 px-1 focus-visible:outline-none" />
             <DraftChips draft={draft} />
-            <div className="mt-1 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-3">
                 <AttachButton draft={draft} />
                 <ReplyPicker current={note} fillWith={{ requester: user(k.requester_id)?.name?.split(" ")[0] ?? "there", number: k.number, agent: me?.user?.name?.split(" ")[0] ?? "" }} onInsert={(t) => setNote((n) => (n.trim() ? n.replace(/\s*$/, "\n\n") + t : t))} />
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-mute"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /><Lock size={14} aria-hidden />Internal note</label>
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-mute"><Checkbox checked={internal} onChange={(e) => setInternal(e.target.checked)} /><Lock size={14} aria-hidden />Internal note</label>
               </div>
               <Button variant="primary" disabled={(!note.trim() && !draft.ids.length) || draft.busy || comment.isPending} onClick={() => comment.mutate()}><Send size={15} aria-hidden />{internal ? "Save note" : "Send reply"}</Button>
             </div>
@@ -175,6 +180,7 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
         <RelatedTickets number={number} status={k.status} onChanged={refresh} />
 
         <TicketFiles number={number} who={me?.user?.id} canAdd={!["closed", "cancelled"].includes(k.status)} canRemove nameOf={(id) => user(id)?.name} />
+        </div>
       </div>
 
       <Dialog open={confirmCancel} onOpenChange={setConfirmCancel}>

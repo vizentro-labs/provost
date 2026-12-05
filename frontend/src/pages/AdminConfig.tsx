@@ -6,6 +6,8 @@ import { Select } from "@/components/ui/select";
 import { selectCls } from "@/components/QueryBuilder";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
+import { PageHeader } from "@/components/ui/page";
+import { CheckboxField } from "@/components/ui/checkbox";
 
 type Ws = {
   name: string; sso_enforcement: "off" | "members" | "all"; change_approval_required: boolean; requesters_submit_for_others: boolean; default_team_id: string | null;
@@ -16,10 +18,7 @@ type Team = { id: string; name: string };
 const ENFORCE = { off: "Optional for everyone", members: "Required for people who have it", all: "Required for everyone" };
 
 function Check({ checked, onChange, label, help }: { checked: boolean; onChange: (v: boolean) => void; label: string; help: string }) {
-  return (
-    <label className="flex cursor-pointer items-start gap-2.5 text-sm"><input type="checkbox" className="mt-1" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span><span className="font-semibold">{label}</span><span className="block text-mute">{help}</span></span></label>
-  );
+  return <CheckboxField checked={checked} onChange={(e) => onChange(e.target.checked)} label={label} hint={help} />;
 }
 
 function Form({ w, teams }: { w: Ws; teams: Team[] }) {
@@ -74,8 +73,7 @@ export default function AdminConfig() {
   const t = useQuery({ queryKey: ["teams"], queryFn: () => api<{ data: Team[] }>("/api/v1/teams") });
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="display mb-2 text-2xl font-semibold">Workspace settings</h1>
-      <p className="mb-6 max-w-2xl text-mute">Settings that apply to everyone. Time limits for the AI assistant are on the AI assistant page under Connections.</p>
+      <PageHeader title="Workspace settings" description="Settings that apply to everyone. Time limits for the AI assistant are on the AI assistant page under Connections." />
       {w.isError && <p role="alert" className="text-sm text-red">{w.error.message}</p>}
       {w.data && <Form key={JSON.stringify(w.data)} w={w.data} teams={t.data?.data ?? []} />}
     </div>

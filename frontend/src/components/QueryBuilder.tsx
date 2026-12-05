@@ -6,6 +6,7 @@ import { DIMENSIONS, FIELDS, METRICS, OPS, PERIODS, type Filter, type ReportQuer
 import { useDirectory } from "@/lib/directory";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export const selectCls = "h-9 rounded-lg border border-line bg-white px-2.5 text-sm text-ink focus-visible:border-blue";
 
@@ -25,7 +26,7 @@ function MultiPick({ options, value, onChange, label }: { options: { id: string;
       <div className="absolute left-0 z-20 mt-1 max-h-60 w-60 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-xl">
         {options.map((o) => (
           <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-paper">
-            <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
+            <Checkbox checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
             {o.label}
           </label>
         ))}

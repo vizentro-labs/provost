@@ -4,6 +4,8 @@ import { Activity, Bot, CircleCheck, Database, KeyRound, TriangleAlert, Users, t
 import { Bars } from "@/components/charts";
 import { api } from "@/lib/api";
 import { ago, cn, when } from "@/lib/utils";
+import { Loading } from "@/components/ui/page";
+import { List } from "@/components/ui/list";
 
 type Overview = {
   server: { started_at: string; uptime_seconds: number; database_ms: number; mcp_enabled: boolean };
@@ -30,7 +32,7 @@ function Tile({ label, value, note, icon: I, tone = "ok" }: { label: string; val
 export default function Admin() {
   const o = useQuery({ queryKey: ["admin-overview"], queryFn: () => api<Overview>("/api/v1/admin/overview"), refetchInterval: 30_000 });
   const audit = useQuery({ queryKey: ["audit-recent"], queryFn: () => api<{ data: any[] }>("/api/v1/audit?limit=8"), retry: false });
-  if (o.isPending) return <p className="p-6 text-mute">Loading…</p>;
+  if (o.isPending) return <Loading className="p-6" />;
   if (o.isError) return <p className="p-6 text-red">{(o.error as Error).message}</p>;
   const d = o.data;
   const q = d.queue;
@@ -60,7 +62,7 @@ export default function Admin() {
       <div className="mb-8 grid gap-6 lg:grid-cols-2">
         <section>
           <div className="mb-2 flex items-center"><h2 className="text-sm font-semibold text-mute">Teams</h2><Link to="/admin/teams" className="ml-auto text-sm font-medium text-blue hover:underline">Manage</Link></div>
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <List>
             {d.teams.map((t) => (
               <li key={t.id} className="flex items-center gap-3 px-4 py-2.5">
                 <span className="font-semibold">{t.name}</span>{t.default && <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-navy">Default desk</span>}
@@ -68,7 +70,7 @@ export default function Admin() {
               </li>
             ))}
             {d.teams.length === 0 && <li className="px-4 py-3 text-mute">No teams yet.</li>}
-          </ul>
+          </List>
           {emptyTeams.some((t) => t.default) && <p className="mt-2 flex items-center gap-1.5 text-sm text-amber"><TriangleAlert size={14} aria-hidden />The default service desk has no members, so nobody will see tickets routed to it.</p>}
         </section>
         <section>
@@ -84,12 +86,12 @@ export default function Admin() {
 
       <section>
         <h2 className="mb-2 text-sm font-semibold text-mute">Recent activity <span className="font-normal">({d.tickets.audit_events_24h} in the last 24 hours)</span></h2>
-        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+        <List className="text-sm">
           {(audit.data?.data ?? []).map((a, i) => (
             <li key={a.id ?? i} className="flex flex-wrap items-center gap-x-3 px-4 py-2"><span className="font-semibold">{a.action}</span><span className="text-mute">{a.entity_type}</span><span className="ml-auto text-mute" title={when(a.created_at)}>{ago(a.created_at)}</span></li>
           ))}
           {audit.isError && <li className="px-4 py-3 text-mute">Activity is not available.</li>}
-        </ul>
+        </List>
       </section>
     </div>
   );

@@ -6,6 +6,8 @@ import { Tag } from "@/components/ui/badge";
 import { QuestionDialog, useAllForms, useQuestions } from "@/components/QuestionDialog";
 import { typeName } from "@/lib/formBlocks";
 import type { FieldDef } from "@/lib/api";
+import { PageHeader, EmptyState } from "@/components/ui/page";
+import { List } from "@/components/ui/list";
 
 /** Every question forms can use, so teams share one definition instead of making their own copies. */
 export default function AdminQuestions() {
@@ -18,16 +20,14 @@ export default function AdminQuestions() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="mb-2 flex flex-wrap items-center gap-3">
-        <h1 className="display text-2xl font-semibold">Questions</h1>
-        <Button variant="primary" className="ml-auto" onClick={() => setEditing("new")}><Plus size={15} aria-hidden />New question</Button>
-      </div>
-      <p className="mb-5 max-w-2xl text-mute">Define a question once, such as an office list or a cost centre, and any team’s form can use it. Editing it here updates every form that does.</p>
+      <PageHeader title="Questions" description="Define a question once, such as an office list or a cost centre, and any team’s form can use it. Editing it here updates every form that does.">
+        <Button variant="primary" onClick={() => setEditing("new")}><Plus size={15} aria-hidden />New question</Button>
+      </PageHeader>
       <Input aria-label="Find a question" placeholder="Find a question…" value={find} onChange={(e) => setFind(e.target.value)} className="mb-4 max-w-sm" />
       {questions.isError && <p role="alert" className="text-red">{questions.error.message}</p>}
-      {questions.data && list.length === 0 && <p className="rounded-xl bg-paper p-5 text-mute">{find ? "Nothing matches." : "No questions yet. Create one here, or add one while building a form."}</p>}
+      {questions.data && list.length === 0 && <EmptyState action={!find && <Button onClick={() => setEditing("new")}>New question</Button>}>{find ? "Nothing matches." : "No questions yet. Create one here, or add one while building a form."}</EmptyState>}
       {list.length > 0 && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {list.map((q) => {
             const used = usedBy(q.key);
             return (
@@ -44,7 +44,7 @@ export default function AdminQuestions() {
               </li>
             );
           })}
-        </ul>
+        </List>
       )}
       {editing && <QuestionDialog question={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>

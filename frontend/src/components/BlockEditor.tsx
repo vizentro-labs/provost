@@ -6,6 +6,7 @@ import { QUESTION_TYPES, offeredOptions, typeName } from "@/lib/formBlocks";
 import { cn } from "@/lib/utils";
 import type { Block, FieldDef } from "@/lib/api";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const selectCls = "h-9 w-full min-w-0 rounded-lg border border-line bg-white px-3 text-sm focus-visible:border-blue";
 const STANDARD: Record<string, string> = { summary: "Summary", requester: "Requester", details: "Details", files: "Attachments" };
@@ -102,11 +103,11 @@ export function BlockEditor({ blocks, fields, required, onChange, onNewQuestion,
                 </div>
                 <div className="ml-auto flex items-center gap-1">
                 {b.type === "field" && (
-                  <label className="mr-1 flex cursor-pointer items-center gap-1.5 text-sm"><input type="checkbox" checked={required.includes(b.key!)}
+                  <label className="mr-1 flex cursor-pointer items-center gap-1.5 text-sm"><Checkbox checked={required.includes(b.key!)}
                     onChange={(e) => onChange(blocks, e.target.checked ? [...required, b.key!] : required.filter((k) => k !== b.key))} />Required</label>
                 )}
                 {b.type === "files" && (
-                  <label className="mr-1 flex cursor-pointer items-center gap-1.5 text-sm"><input type="checkbox" checked={!!b.required} onChange={(e) => set(i, { required: e.target.checked || undefined })} />Required</label>
+                  <label className="mr-1 flex cursor-pointer items-center gap-1.5 text-sm"><Checkbox checked={!!b.required} onChange={(e) => set(i, { required: e.target.checked || undefined })} />Required</label>
                 )}
                 {settings && <Button type="button" size="sm" variant="ghost" aria-expanded={expanded} aria-label={`Settings for ${name}`} onClick={() => setOpen(expanded ? null : i)}><Settings2 size={15} aria-hidden /></Button>}
                 <Button type="button" size="sm" variant="ghost" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUp size={14} aria-hidden /></Button>
@@ -152,7 +153,7 @@ export function BlockEditor({ blocks, fields, required, onChange, onNewQuestion,
                           const offered = offeredOptions(f.options, b);
                           return (
                             <label key={o} className="flex cursor-pointer items-center gap-2">
-                              <input type="checkbox" checked={offered.includes(o)} disabled={offered.length === 1 && offered[0] === o}
+                              <Checkbox checked={offered.includes(o)} disabled={offered.length === 1 && offered[0] === o}
                                 onChange={(e) => { const next = f.options.filter((x) => (x === o ? e.target.checked : offered.includes(x))); set(i, { choices: next.length === f.options.length ? undefined : next }); }} />{o}
                             </label>
                           );
@@ -166,7 +167,7 @@ export function BlockEditor({ blocks, fields, required, onChange, onNewQuestion,
                       <p className="mt-1 text-sm text-mute">That changes every form using it. The settings above change only this one.</p>
                     </div>
                   )}
-                  {b.type !== "page" && <label className="flex cursor-pointer items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={!!b.half} onChange={(e) => set(i, { half: e.target.checked || undefined })} />Half width, to sit beside its neighbour</label>}
+                  {b.type !== "page" && <label className="flex cursor-pointer items-center gap-2 text-sm sm:col-span-2"><Checkbox checked={!!b.half} onChange={(e) => set(i, { half: e.target.checked || undefined })} />Half width, to sit beside its neighbour</label>}
                   {b.type !== "page" && <Condition b={b} blocks={blocks} fields={fields} set={(p) => set(i, p)} />}
                 </div>
               )}

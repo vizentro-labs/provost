@@ -25,7 +25,7 @@ const words = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter(
 const titleOf = (t: string) => { const one = t.trim().split(/\n|(?<=[.!?])\s/)[0]!; return one.length > 90 ? one.slice(0, 87).trimEnd() + "…" : one; };
 const missing = (f: FieldDef, v: unknown) => v === undefined || v === "" || (Array.isArray(v) && !v.length);
 
-export function Assistant() {
+export function Assistant({ below }: { below?: React.ReactNode }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const forms = useQuery({ queryKey: ["portal-forms"], queryFn: () => api<{ data: Template[] }>("/api/v1/templates") });
@@ -242,6 +242,7 @@ export function Assistant() {
       <section aria-label="Assistant" className="flex min-h-full flex-col items-center justify-center gap-7 pb-16">
         <div className="text-center"><AgentMascot className="mx-auto mb-5 h-36 w-auto" thinking={busy} /><h1 className="text-4xl font-semibold">How can we help?</h1><p className="mt-2 text-lg text-mute">Tell me what is going on and I will raise it with the right team.</p></div>
         <div className="w-full max-w-3xl">{composer}</div>
+        {below}
       </section>
     );
   }

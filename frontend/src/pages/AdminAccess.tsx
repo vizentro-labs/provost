@@ -10,6 +10,10 @@ import { useToast } from "@/components/Toast";
 import { api, ApiError } from "@/lib/api";
 import { Avatar } from "@/components/Shell";
 import { Select } from "@/components/ui/select";
+import { PageHeader, EmptyState } from "@/components/ui/page";
+import { Table, Th, Td } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { List } from "@/components/ui/list";
 
 type User = { id: string; email: string; name: string; kind: string; role: string; custom_role_id: string | null; active: boolean };
 type Team = { id: string; name: string; member_count: number };
@@ -39,14 +43,13 @@ export function TeamsPage() {
   });
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="display mb-6 text-2xl font-semibold">Teams</h1>
-      <p className="mb-5 max-w-2xl text-mute">Teams are the groups that own work. Members of a team see its tickets, and dashboards can be shared with it. Staff whose role does not include “see every team’s tickets” only see their own teams’ work.</p>
+      <PageHeader title="Teams" description="Teams are the groups that own work. Members of a team see its tickets, and dashboards can be shared with it. Staff whose role does not include “see every team’s tickets” only see their own teams’ work." />
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate(); }} className="mb-6 flex max-w-md gap-2">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New team name, e.g. Network" aria-label="New team name" />
         <Button type="submit" variant="primary" disabled={!name.trim() || add.isPending}><Plus size={15} aria-hidden />Create</Button>
       </form>
       {add.isError && <p className="mb-3 text-sm text-red">{msg(add.error)}</p>}
-      <ul className="divide-y divide-line rounded-xl border border-line">
+      <List>
         {teams.data?.data.map((t) => (
           <li key={t.id}>
             <button onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id} className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left hover:bg-paper">
@@ -55,7 +58,7 @@ export function TeamsPage() {
             {open === t.id && <Members team={t} people={users.data?.data ?? []} onDelete={() => { if (confirm(`Delete the team “${t.name}”? Its tickets stay, but lose their team.`)) del.mutate(t); }} />}
           </li>
         ))}
-      </ul>
+      </List>
     </div>
   );
 }
@@ -98,6 +101,7 @@ export function PeoplePage() {
   const users = useUsers();
   const roles = useRoles();
   const [adding, setAdding] = useState(false);
+  const [leaving, setLeaving] = useState<User | null>(null);
   const patch = useMutation({
     mutationFn: ({ id, body }: { id: string; body: object }) => api(`/api/v1/users/${id}`, { method: "PATCH", body }),
     onSuccess: () => { toast("Saved"); qc.invalidateQueries({ queryKey: ["users"] }); },
@@ -109,27 +113,35 @@ export function PeoplePage() {
   };
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="mb-6 flex items-center"><h1 className="display text-2xl font-semibold">People</h1>
-        <Button variant="primary" className="ml-auto" onClick={() => setAdding(true)}><UserPlus size={15} aria-hidden />Add person</Button></div>
-      <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-paper text-mute"><tr><th className="px-3 py-2 font-semibold">Person</th><th className="px-3 py-2 font-semibold">Access</th><th className="px-3 py-2 font-semibold">Status</th></tr></thead>
+      <PageHeader title="People">
+        <Button variant="primary" onClick={() => setAdding(true)}><UserPlus size={15} aria-hidden />Add person</Button>
+      </PageHeader>
+      <Table>
+          <thead><tr><Th>Person</Th><Th>Access</Th><Th>Status</Th></tr></thead>
           <tbody>
             {users.data?.data.map((u) => (
-              <tr key={u.id} className="border-t border-line">
-                <td className="px-3 py-2"><div className="flex items-center gap-2.5"><Avatar name={u.name || u.email} /><div><p className="font-semibold">{u.name || u.email}{u.kind !== "human" && <Tag className="ml-2">AI agent</Tag>}</p><p className="text-mute">{u.email}</p></div></div></td>
-                <td className="px-3 py-2">
+              <tr key={u.id}>
+                <Td><div className="flex items-center gap-2.5"><Avatar name={u.name || u.email} /><div><p className="font-semibold">{u.name || u.email}{u.kind !== "human" && <Tag className="ml-2">AI agent</Tag>}</p><p className="text-mute">{u.email}</p></div></div></Td>
+                <Td>
                   <Select className={selectCls} aria-label={`Access for ${u.name || u.email}`} value={u.custom_role_id ? `custom:${u.custom_role_id}` : u.role} onChange={(e) => choose(u, e.target.value)}>
                     <option value="requester">Requester (portal only)</option><option value="agent">Support (everything except admin)</option><option value="admin">Admin</option>
                     {roles.data?.data.map((r) => <option key={r.id} value={`custom:${r.id}`}>{r.name} (custom)</option>)}
                   </Select>
-                </td>
-                <td className="px-3 py-2"><label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={u.active} onChange={(e) => patch.mutate({ id: u.id, body: { active: e.target.checked } })} />{u.active ? "Active" : "Deactivated"}</label></td>
+                </Td>
+                <Td><label className="flex cursor-pointer items-center gap-2"><Checkbox checked={u.active} onChange={(e) => (e.target.checked ? patch.mutate({ id: u.id, body: { active: true } }) : setLeaving(u))} />{u.active ? "Active" : "Deactivated"}</label></Td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </Table>
+      <Dialog open={!!leaving} onOpenChange={(o) => !o && setLeaving(null)}>
+        <DialogContent title={`Deactivate ${leaving?.name || leaving?.email}?`}>
+          <p className="text-mute">They can no longer sign in. You can activate them again here.</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setLeaving(null)}>Keep active</Button>
+            <Button variant="danger" onClick={() => { patch.mutate({ id: leaving!.id, body: { active: false } }); setLeaving(null); }}>Deactivate</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {adding && <AddPerson onClose={() => setAdding(false)} onDone={(n) => { setAdding(false); toast(`Added ${n}`); qc.invalidateQueries({ queryKey: ["users"] }); }} />}
     </div>
   );
@@ -181,9 +193,9 @@ export function RolesPage() {
   const gated = roles.error instanceof ApiError && roles.error.status === 402;
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="mb-6 flex items-center"><h1 className="display text-2xl font-semibold">Roles</h1>
-        {!gated && <Button variant="primary" className="ml-auto" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />New role</Button>}</div>
-      <p className="mb-5 max-w-2xl text-mute">Custom roles give support staff only the permissions they need. They are never administrators.</p>
+      <PageHeader title="Roles" description="Custom roles give support staff only the permissions they need. They are never administrators.">
+        {!gated && <Button variant="primary" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />New role</Button>}
+      </PageHeader>
       {gated && <p className="rounded-xl border border-line bg-paper p-4 text-sm">Custom roles are part of the enterprise licence. Everyone can still use the built-in Support role.</p>}
       {roles.isError && !gated && <p className="text-sm text-red">{msg(roles.error)}</p>}
       <ul className="space-y-3">
@@ -197,7 +209,7 @@ export function RolesPage() {
             {!r.scopes.includes("tickets:all") && <p className="mt-2 text-sm text-amber">Sees only their own teams’ tickets.</p>}
           </li>
         ))}
-        {roles.data?.data.length === 0 && <p className="text-mute">No custom roles yet.</p>}
+        {roles.data?.data.length === 0 && <EmptyState action={!gated && <Button onClick={() => setEdit("new")}>New role</Button>}>No custom roles yet.</EmptyState>}
       </ul>
       {edit && <RoleEditor role={edit === "new" ? undefined : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); toast("Role saved"); qc.invalidateQueries({ queryKey: ["roles"] }); }} />}
     </div>
@@ -225,7 +237,7 @@ function RoleEditor({ role, onClose, onDone }: { role?: Role; onClose: () => voi
           <fieldset><legend className="mb-1 text-sm font-semibold">Can</legend>
             <div className="grid gap-1 sm:grid-cols-2">
               {SCOPES.map((s) => (
-                <label key={s.id} className="flex cursor-pointer items-start gap-2 rounded-lg p-1.5 text-sm hover:bg-paper"><input type="checkbox" className="mt-1" checked={scopes.includes(s.id)} onChange={(e) => toggle(s.id, e.target.checked)} /><span>{s.label}{s.hint && <span className="block text-xs text-mute">{s.hint}</span>}</span></label>
+                <label key={s.id} className="flex cursor-pointer items-start gap-2 rounded-lg p-1.5 text-sm hover:bg-paper"><Checkbox className="mt-1" checked={scopes.includes(s.id)} onChange={(e) => toggle(s.id, e.target.checked)} /><span>{s.label}{s.hint && <span className="block text-xs text-mute">{s.hint}</span>}</span></label>
               ))}
             </div>
           </fieldset>

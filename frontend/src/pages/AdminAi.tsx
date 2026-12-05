@@ -9,6 +9,7 @@ import { selectCls } from "@/components/QueryBuilder";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import { when } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page";
 
 type Settings = {
   provider: string; model: string; base_url: string; key_set: boolean; key_hint: string;
@@ -101,8 +102,7 @@ export default function AdminAi() {
   const s = q.data;
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="display mb-2 text-2xl font-semibold">AI assistant</h1>
-      <p className="mb-6 max-w-2xl text-mute">The assistant helps people describe a problem and drafts a ticket for them to review and send. It runs on your own AI account: you bring the key, and you pay your provider directly. Without a key it stays off.</p>
+      <PageHeader title="AI assistant" description="The assistant helps people describe a problem and drafts a ticket for them to review and send. It runs on your own AI account: you bring the key, and you pay your provider directly. Without a key it stays off." />
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
       {s && (
         <>

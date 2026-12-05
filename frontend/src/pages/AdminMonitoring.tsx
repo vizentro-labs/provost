@@ -4,6 +4,8 @@ import { Line, PointsTable } from "@/components/charts";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { Point } from "@/lib/reports";
+import { PageHeader, EmptyState } from "@/components/ui/page";
+import { Table, Th, Td } from "@/components/ui/table";
 
 type Pt = { at: string; requests: number; errors: number; p50_ms: number; p95_ms: number; p99_ms: number };
 type Data = { since: string; interval_seconds: number; points: Pt[]; slowest_routes: { route: string; requests: number; errors: number; p95_ms: number }[] };
@@ -35,10 +37,9 @@ export default function AdminMonitoring() {
   const total = (d?.points ?? []).reduce((n, p) => n + p.requests, 0);
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="display mb-2 text-2xl font-semibold">Performance</h1>
-      <p className="mb-6 max-w-2xl text-mute">How fast this server answers. p95 means 95 of every 100 requests were at least this fast. The view covers this server only and starts when it last restarted; for a whole fleet or longer history, scrape the Prometheus metrics endpoint.</p>
+      <PageHeader title="Performance" description="How fast this server answers. p95 means 95 of every 100 requests were at least this fast. The view covers this server only and starts when it last restarted; for a whole fleet or longer history, scrape the Prometheus metrics endpoint." />
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
-      {d && d.points.length === 0 && <p className="text-sm text-mute">No data yet. The first point appears after a minute of uptime.</p>}
+      {d && d.points.length === 0 && <EmptyState>No data yet. The first point appears after a minute of uptime.</EmptyState>}
       {d && d.points.length > 0 && (
         <>
           <dl className="mb-6 flex flex-wrap gap-x-10 gap-y-3">
@@ -52,14 +53,12 @@ export default function AdminMonitoring() {
           </div>
           <h2 className="mb-2 mt-8 text-sm font-semibold text-mute">Slowest routes</h2>
           {d.slowest_routes.length === 0 ? <p className="text-sm text-mute">No traffic yet.</p> : (
-            <div className="overflow-x-auto rounded-xl border border-line">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-paper text-mute"><tr><th className="px-3 py-2 font-semibold">Route</th><th className="px-3 py-2 text-right font-semibold">p95</th><th className="px-3 py-2 text-right font-semibold">Requests</th><th className="px-3 py-2 text-right font-semibold">Server errors</th></tr></thead>
-                <tbody className="divide-y divide-line">
-                  {d.slowest_routes.map((r) => <tr key={r.route}><td className="max-w-md truncate px-3 py-2 font-medium">{r.route}</td><td className="px-3 py-2 text-right tabular-nums">{ms(r.p95_ms)}</td><td className="px-3 py-2 text-right tabular-nums">{r.requests.toLocaleString()}</td><td className="px-3 py-2 text-right tabular-nums">{r.errors}</td></tr>)}
+            <Table>
+                <thead><tr><Th>Route</Th><Th className="text-right">p95</Th><Th className="text-right">Requests</Th><Th className="text-right">Server errors</Th></tr></thead>
+                <tbody>
+                  {d.slowest_routes.map((r) => <tr key={r.route}><Td className="max-w-md truncate font-medium">{r.route}</Td><Td className="text-right tabular-nums">{ms(r.p95_ms)}</Td><Td className="text-right tabular-nums">{r.requests.toLocaleString()}</Td><Td className="text-right tabular-nums">{r.errors}</Td></tr>)}
                 </tbody>
-              </table>
-            </div>
+              </Table>
           )}
         </>
       )}

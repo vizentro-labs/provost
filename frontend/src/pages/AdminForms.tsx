@@ -15,6 +15,8 @@ import { FormPreview } from "@/components/FormPreview";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { PageHeader, EmptyState, Loading } from "@/components/ui/page";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const formUrl = (slug: string) => `${location.origin}/portal/f/${slug}`;
 const useTeams = () => useQuery({ queryKey: ["teams"], queryFn: () => api<{ data: { id: string; name: string }[] }>("/api/v1/teams") });
@@ -46,7 +48,7 @@ export function FormsList() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="mb-6 text-2xl font-semibold">Admin</h1>
+      <PageHeader title="Forms and routing" />
 
       <section className="mb-10 max-w-2xl">
         <h2 className="text-lg font-semibold">Default service desk</h2>
@@ -61,7 +63,7 @@ export function FormsList() {
       <section className="mb-10 max-w-2xl">
         <h2 className="text-lg font-semibold">Raising tickets for other people</h2>
         <p className="mb-3 mt-1 text-mute">When on, anyone can send an incident or request on behalf of a colleague. The colleague gets the updates and both of them can follow the ticket. Staff can always do this from the queue.</p>
-        <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={ws.data?.requesters_submit_for_others ?? true} disabled={!ws.data || setOthers.isPending} onChange={(e) => setOthers.mutate(e.target.checked)} />Let end users raise tickets for other people</label>
+        <label className="flex cursor-pointer items-center gap-2"><Checkbox checked={ws.data?.requesters_submit_for_others ?? true} disabled={!ws.data || setOthers.isPending} onChange={(e) => setOthers.mutate(e.target.checked)} />Let end users raise tickets for other people</label>
       </section>
 
       <div className="mb-3 flex items-center">
@@ -69,8 +71,8 @@ export function FormsList() {
         <Button variant="primary" className="ml-auto" asChild><Link to="/admin/forms/new"><Plus size={16} aria-hidden />New form</Link></Button>
       </div>
       <p className="mb-4 max-w-2xl text-mute">Each form has its own link you can share. People sign in, fill it in, and the ticket goes to the team you choose, or to the default service desk.</p>
-      {forms.isPending && <p className="text-mute">Loading forms…</p>}
-      {forms.data && forms.data.data.length === 0 && <p className="rounded-xl bg-paper p-5 text-mute">No forms yet. Everyone can still use “Submit an incident” and “Request a general ticket” in the portal.</p>}
+      {forms.isPending && <Loading label="Loading forms…" />}
+      {forms.data && forms.data.data.length === 0 && <EmptyState>No forms yet. Everyone can still use “Submit an incident” and “Request a general ticket” in the portal.</EmptyState>}
       <ul>
         {forms.data?.data.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-3">
@@ -195,8 +197,8 @@ export function FormEditor() {
         </section>
 
         <section className="flex flex-col gap-2">
-          <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={!!f.requester_visible} onChange={(e) => set({ requester_visible: e.target.checked })} />Show in the portal and allow the link to work</label>
-          <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={!!f.active} onChange={(e) => set({ active: e.target.checked })} />Form is on</label>
+          <label className="flex cursor-pointer items-center gap-2"><Checkbox checked={!!f.requester_visible} onChange={(e) => set({ requester_visible: e.target.checked })} />Show in the portal and allow the link to work</label>
+          <label className="flex cursor-pointer items-center gap-2"><Checkbox checked={!!f.active} onChange={(e) => set({ active: e.target.checked })} />Form is on</label>
         </section>
 
         {err && <p role="alert" className="text-red">{err}</p>}

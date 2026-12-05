@@ -13,6 +13,7 @@ import { FormLayout } from "@/components/FormLayout";
 import { HelpRail } from "@/components/HelpRail";
 import { DraftBadge } from "@/components/DraftBadge";
 import { isBlank, useDraft, useDrafts } from "@/lib/drafts";
+import { Loading } from "@/components/ui/page";
 
 const BUILT_IN: Record<string, { name: string; description: string; kind: string }> = {
   incident: { name: "Submit an incident", description: "Tell us what is broken and what you were doing. The service desk will pick it up.", kind: "incident" },
@@ -107,9 +108,9 @@ export default function PortalForm({ builtIn }: { builtIn?: boolean }) {
   if (choosing) missing.who = "Pick a person from the list, or cancel."; // never send for the wrong person mid-search
   for (const f of fields) if (required.has(f.key) && asked.includes(f.key)) { const v = custom[f.key]; if (v === undefined || v === "" || (Array.isArray(v) && !v.length)) missing[f.key] = "This is required."; }
 
-  if (draftId && drafts.isPending) return <p className="text-mute">Loading draft…</p>;
+  if (draftId && drafts.isPending) return <Loading label="Loading draft…" />;
   if (!builtIn && form.isError) return <p className="text-red">This form is not available. It may have been removed, or you may not have access.</p>;
-  if (!builtIn && form.isPending) return <p className="text-mute">Loading form…</p>;
+  if (!builtIn && form.isPending) return <Loading label="Loading form…" />;
   if (builtIn && !base) return <p className="text-red">Unknown form.</p>;
 
   const name = tpl?.name ?? base!.name;

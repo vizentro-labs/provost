@@ -9,6 +9,9 @@ import { Tag } from "@/components/ui/badge";
 import { selectCls } from "@/components/QueryBuilder";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
+import { PageHeader, EmptyState } from "@/components/ui/page";
+import { Checkbox } from "@/components/ui/checkbox";
+import { List } from "@/components/ui/list";
 
 type Policy = {
   id?: string; name: string; kinds: string[]; priorities: number[]; response_minutes: number | null; resolution_minutes: number | null;
@@ -58,7 +61,7 @@ function Checks<T extends string | number>({ legend, options, value, onChange }:
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {options.map(([v, l]) => (
           <label key={String(v)} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" checked={value.includes(v)} onChange={(e) => onChange(e.target.checked ? [...value, v] : value.filter((x) => x !== v))} className="h-4 w-4 accent-navy" />{l}
+            <Checkbox checked={value.includes(v)} onChange={(e) => onChange(e.target.checked ? [...value, v] : value.filter((x) => x !== v))} className="h-4 w-4 accent-navy" />{l}
           </label>
         ))}
       </div>
@@ -103,7 +106,7 @@ function PolicyForm({ initial, calendars, onDone }: { initial: Policy; calendars
         <span id="order-help" className="text-sm font-normal text-mute">A ticket gets the first matching target, lowest number first.</span>
       </label>
       <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" checked={p.active} onChange={(e) => setP({ ...p, active: e.target.checked })} className="h-4 w-4 accent-navy" />Active
+        <Checkbox checked={p.active} onChange={(e) => setP({ ...p, active: e.target.checked })} className="h-4 w-4 accent-navy" />Active
       </label>
       {noTarget && <p className="text-sm text-amber">Set at least one target, or this does nothing.</p>}
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
@@ -178,16 +181,14 @@ export default function AdminSla() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="mb-2 flex flex-wrap items-center gap-3">
-        <h1 className="display text-2xl font-semibold">SLA targets</h1>
-        <Button variant="primary" className="ml-auto" onClick={() => setEditing(blank)}><Plus size={15} aria-hidden />New target</Button>
-      </div>
-      <p className="mb-6 max-w-2xl text-mute">Say how quickly each kind of ticket must get a first answer and be resolved. The clock stops while a ticket is pending, and warns the team at three quarters.</p>
+      <PageHeader title="SLA targets" description="Say how quickly each kind of ticket must get a first answer and be resolved. The clock stops while a ticket is pending, and warns the team at three quarters.">
+        <Button variant="primary" onClick={() => setEditing(blank)}><Plus size={15} aria-hidden />New target</Button>
+      </PageHeader>
 
       {policies.isError && <p role="alert" className="text-sm text-red">{policies.error.message}</p>}
-      {policies.data?.data.length === 0 && <p className="rounded-xl border border-line p-6 text-mute">No targets yet, so tickets have no deadline. Create one to start the clock.</p>}
+      {policies.data?.data.length === 0 && <EmptyState action={<Button onClick={() => setEditing(blank)}>New target</Button>}>No targets yet, so tickets have no deadline. Create one to start the clock.</EmptyState>}
       {!!policies.data?.data.length && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {policies.data.data.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3">
               <button onClick={() => setEditing(p)} className="min-w-0 flex-1 cursor-pointer text-left">
@@ -200,7 +201,7 @@ export default function AdminSla() {
               <Button variant="ghost" size="icon" aria-label={`Delete ${p.name}`} onClick={() => setDeleting({ kind: "policy", id: p.id!, name: p.name })}><Trash2 size={15} aria-hidden /></Button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
 
       <div className="mb-2 mt-10 flex flex-wrap items-center gap-3">
@@ -208,9 +209,9 @@ export default function AdminSla() {
         <Button className="ml-auto" onClick={() => setAdding(true)}><Plus size={15} aria-hidden />New business hours</Button>
       </div>
       <p className="mb-4 max-w-2xl text-sm text-mute">A target can count only these hours, so a ticket raised on Friday evening is not late on Saturday. Without hours, a target counts around the clock.</p>
-      {calendars.data?.data.length === 0 && <p className="text-sm text-mute">None yet. Targets count around the clock.</p>}
+      {calendars.data?.data.length === 0 && <EmptyState>None yet. Targets count around the clock.</EmptyState>}
       {!!cals.length && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {cals.map((c) => (
             <li key={c.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -220,7 +221,7 @@ export default function AdminSla() {
               <Button variant="ghost" size="icon" aria-label={`Delete ${c.name}`} onClick={() => setDeleting({ kind: "calendar", id: c.id, name: c.name })}><Trash2 size={15} aria-hidden /></Button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>

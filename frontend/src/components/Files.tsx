@@ -4,6 +4,7 @@ import { FileText, Image as ImageIcon, Lock, Paperclip, Trash2, X } from "lucide
 import { api, download } from "@/lib/api";
 import { ago, cn } from "@/lib/utils";
 import { useToast } from "@/components/Toast";
+import { List } from "@/components/ui/list";
 
 export type FileRef = { id: string; filename: string; content_type?: string; size_bytes: number };
 export type TicketFile = FileRef & { uploader_id: string; internal: boolean; comment_id: string | null; created_at: string };
@@ -99,7 +100,7 @@ export function TicketFiles({ number, who, canAdd, canRemove, nameOf }: { number
         <h3 className="text-base font-semibold">Files <span className="font-normal text-mute">({list.length})</span></h3>
         {canAdd && <><AttachButton draft={{ ...draft, files: [] }} className="border border-line" /></>}
       </div>
-      <ul className="divide-y divide-line rounded-xl border border-line">
+      <List>
         {list.length === 0 && <li className="px-4 py-3 text-mute">No files yet.</li>}
         {list.map((f) => { const I = icon(f.content_type); return (
           <li key={f.id} className="flex items-center gap-3 px-4 py-2.5">
@@ -109,7 +110,7 @@ export function TicketFiles({ number, who, canAdd, canRemove, nameOf }: { number
             <span className="shrink-0 text-sm text-mute">{nameOf?.(f.uploader_id) ? `${nameOf(f.uploader_id)} · ` : ""}{fmtSize(f.size_bytes)} · {ago(f.created_at)}</span>
             {canRemove && (f.uploader_id === who) && <button onClick={() => del.mutate(f.id)} aria-label={`Remove ${f.filename}`} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-mute hover:bg-red-tint hover:text-red"><Trash2 size={15} aria-hidden /></button>}
           </li>); })}
-      </ul>
+      </List>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { api, type Template } from "@/lib/api";
 import { STARTERS, enableStarter, startersEnabled, type Starter } from "@/lib/starters";
 import { selectCls } from "@/components/QueryBuilder";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const ICON = { incident: TriangleAlert, request: ClipboardList };
 
@@ -26,7 +27,7 @@ function Preview({ s, onClose, onEnable }: { s: Starter; onClose: () => void; on
               <p className="mb-1 font-medium">{f.label}{!s.required.includes(f.key) && <span className="font-normal text-mute"> (optional)</span>}</p>
               {f.description && <p className="mb-1 text-sm text-mute">{f.description}</p>}
               {f.type === "select" ? <Select disabled className={`${selectCls} w-full`}><option>Choose…</option>{f.options?.map((o) => <option key={o}>{o}</option>)}</Select>
-                : f.type === "boolean" ? <label className="flex items-center gap-2"><input type="checkbox" disabled />Yes</label>
+                : f.type === "boolean" ? <label className="flex items-center gap-2"><Checkbox disabled />Yes</label>
                 : <Input disabled type={f.type === "date" ? "date" : "text"} />}
             </div>
           ))}
