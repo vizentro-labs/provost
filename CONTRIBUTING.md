@@ -21,4 +21,5 @@ Security problems: do not open a public issue. Email support@vizentro.com.
 - Open a pull request into `main`. It needs one approval, and passing checks where the repository has them.
 - Pull requests are squash-merged, and the branch is deleted after merging.
 - The approval must come from a code owner (see `.github/CODEOWNERS`).
+- Repository admins may merge their own pull request without that approval. Wait for the checks to pass first.
 - Releases are tags on `main` named `vX.Y.Z`; pushing one publishes the container image.
