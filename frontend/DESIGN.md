@@ -24,6 +24,8 @@ Sources the rules come from: Anthropic `frontend-design`, Impeccable, Vercel Web
 
 Use these from `src/components/ui` instead of writing the markup again: `Button`, `Input` and `Textarea`, `TextField` and `PasswordField` (labelled, with hint and error), `Select`, `Checkbox` and `CheckboxField`, `Dialog`, the status, priority and tag badges, `Table` with `Th` and `Td`, `List`, `PageHeader`, `EmptyState` and `Loading`.
 
+**Waiting.** `Loading` draws a placeholder in the shape of what is coming (`lines`, `list`, `table`, `cards`, `ticket`, `block`) after 200 ms, so fast loads do not flicker. A button that is working takes `busy`: spinner, label kept, no second press. No full-page spinners.
+
 ## Dashboards and charts
 
 - One series, one hue: the brand blue (`#2456c9`, passes the dataviz validator on white). Names stay horizontal; bars are thin with a 4px rounded end; grid lines are recessive; lines are 2px with a crosshair tooltip on hover.

@@ -8,7 +8,7 @@ import { Select } from "@/components/ui/select";
 import { selectCls } from "@/components/QueryBuilder";
 import { useToast } from "@/components/Toast";
 import { api, type ApiError } from "@/lib/api";
-import { PageHeader, EmptyState } from "@/components/ui/page";
+import { PageHeader, EmptyState, Loading } from "@/components/ui/page";
 import { Checkbox } from "@/components/ui/checkbox";
 import { List } from "@/components/ui/list";
 
@@ -66,7 +66,7 @@ function Editor({ p, callback, saml, onClose }: { p: Provider | null; callback: 
       <label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={auto} onChange={(e) => setAuto(e.target.checked)} />Create an account the first time someone signs in</label>
       <label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={active} onChange={(e) => setActive(e.target.checked)} />Provider is on</label>
       {save.isError && <p role="alert" className="text-sm text-red">{Object.values((save.error as ApiError).errors ?? {}).join(". ") || save.error.message}</p>}
-      <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={save.isPending}>{p ? "Save" : "Add provider"}</Button></div>
+      <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" busy={save.isPending}>{p ? "Save" : "Add provider"}</Button></div>
     </form>
   );
 }
@@ -85,10 +85,11 @@ export default function AdminSso() {
   const list = q.data?.data ?? [];
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <PageHeader title="Sign-in providers" description="Let people sign in with your company account. One provider is free; a second needs a licence. To require single sign-on, use Workspace settings.">
+      <PageHeader title="Sign-in providers" description="Let people sign in with your company account. One provider is free; a second needs a licence. To require single sign-on, use General settings.">
         <Button variant="primary" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />Add provider</Button>
       </PageHeader>
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
+      {q.isPending && <Loading shape="list" label="Loading providers…" className="max-w-2xl" />}
       {q.isSuccess && list.length === 0 && <EmptyState action={<Button onClick={() => setEdit("new")}>Add provider</Button>}>No provider yet. Until you add one, people sign in with email and password.</EmptyState>}
       {list.length > 0 && (
         <List className="max-w-2xl">

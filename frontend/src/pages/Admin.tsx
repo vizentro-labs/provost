@@ -33,7 +33,7 @@ function Tile({ label, value, note, icon: I, tone = "ok" }: { label: string; val
 export default function Admin() {
   const o = useQuery({ queryKey: ["admin-overview"], queryFn: () => api<Overview>("/api/v1/admin/overview"), refetchInterval: 30_000 });
   const audit = useQuery({ queryKey: ["audit-recent"], queryFn: () => api<{ data: any[] }>("/api/v1/audit?limit=8"), retry: false });
-  if (o.isPending) return <Loading className="p-6" />;
+  if (o.isPending) return <Loading shape="cards" className="mx-auto max-w-7xl px-6 py-8" />;
   if (o.isError) return <p className="p-6 text-red">{(o.error as Error).message}</p>;
   const d = o.data;
   const q = d.queue;

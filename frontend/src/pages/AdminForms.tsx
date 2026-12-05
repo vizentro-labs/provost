@@ -71,7 +71,7 @@ export function FormsList() {
         <Button variant="primary" className="ml-auto" asChild><Link to="/admin/forms/new"><Plus size={16} aria-hidden />New form</Link></Button>
       </div>
       <p className="mb-4 max-w-2xl text-mute">Each form has its own link you can share. People sign in, fill it in, and the ticket goes to the team you choose, or to the default service desk.</p>
-      {forms.isPending && <Loading label="Loading forms…" />}
+      {forms.isPending && <Loading shape="list" label="Loading forms…" />}
       {forms.data && forms.data.data.length === 0 && <EmptyState>No forms yet. Everyone can still use “Submit an incident” and “Request a general ticket” in the portal.</EmptyState>}
       <ul>
         {forms.data?.data.map((t) => (
@@ -203,7 +203,7 @@ export function FormEditor() {
 
         {err && <p role="alert" className="text-red">{err}</p>}
         <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" disabled={save.isPending || !f.name?.trim()}>{save.isPending ? "Saving…" : "Save form"}</Button>
+          <Button type="submit" variant="primary" disabled={!f.name?.trim()} busy={save.isPending}>{save.isPending ? "Saving…" : "Save form"}</Button>
           {!isNew && <Button type="button" variant="danger" className="ml-auto" onClick={() => setConfirmDelete(true)}>Delete form</Button>}
         </div>
         {saved && (

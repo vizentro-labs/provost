@@ -100,7 +100,7 @@ function Setup({ onDone }: { onDone: (token: string) => Promise<void> }) {
         <TextField label="Email" name="email" type="email" autoComplete="email" spellCheck={false} required value={f.email} onValue={set("email")} error={fields.email} />
         <PasswordField label="Password" name="password" autoComplete="new-password" required value={f.password} onValue={set("password")} error={fields.password} hint="At least 12 characters. A few words together work well." />
         {err && <p role="alert" className="text-sm text-red">{err}</p>}
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? "Creating account…" : "Create admin account"}</Button>
+        <Button type="submit" variant="primary" busy={busy}>{busy ? "Creating account…" : "Create admin account"}</Button>
       </form>
     </>
   );
@@ -121,7 +121,7 @@ function SignIn({ providers, onDone }: { providers: Status["providers"]; onDone:
         <TextField label="Email" name="email" type="email" autoComplete="username" spellCheck={false} required value={email} onValue={setEmail} />
         <PasswordField label="Password" name="password" autoComplete="current-password" required value={password} onValue={setPassword} />
         {err && <p role="alert" className="text-sm text-red">{err}</p>}
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+        <Button type="submit" variant="primary" busy={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
       </form>
       {providers.length > 0 && (
         <div className="flex flex-col gap-2 border-t border-line pt-6">

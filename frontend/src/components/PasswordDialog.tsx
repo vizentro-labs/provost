@@ -26,7 +26,7 @@ export function PasswordDialog({ person, onClose }: { person?: { id: string; nam
           {!person && <PasswordField label="Current password" autoComplete="current-password" required value={current} onValue={setCurrent} error={fields?.current_password} />}
           <PasswordField label="New password" autoComplete="new-password" required value={next} onValue={setNext} error={fields?.new_password ?? fields?.password} hint="At least 12 characters." />
           {m.isError && !fields && <p role="alert" className="text-sm text-red">{m.error.message}</p>}
-          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={m.isPending}>{person ? "Set password" : "Change password"}</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" busy={m.isPending}>{person ? "Set password" : "Change password"}</Button></div>
         </form>
       </DialogContent>
     </Dialog>

@@ -28,7 +28,7 @@ export function HelpList() {
       )}
       <section className="mt-6">
         <h2 className="mb-1 text-sm font-semibold text-mute">{term ? "Results" : "All articles"}</h2>
-        {list.isPending && <Loading />}
+        {list.isPending && <Loading shape="list" />}
         <ul>{rows.map((a) => <li key={a.id}><Link to={`/portal/help/${a.slug}`} className="block rounded-xl px-3 py-2.5 hover:bg-paper"><span className="font-semibold">{a.title}</span>{a.category && <span className="ml-2 text-sm text-mute">{a.category}</span>}{a.summary && <span className="block text-mute">{a.summary}</span>}</Link></li>)}</ul>
         {!list.isPending && rows.length === 0 && <p className="text-mute">{term ? "Nothing matches that. " : "There are no articles yet. "}<Link to="/portal/new/request" className="font-medium text-blue hover:underline">Send it to the service desk</Link></p>}
       </section>

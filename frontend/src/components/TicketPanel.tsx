@@ -81,7 +81,7 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
     onSuccess: () => { toast(`Took ${number}`); refresh(); }, onError: (e: Error) => setErr(e.message),
   });
 
-  if (t.isPending) return <Loading label="Loading ticket…" className="p-6" />;
+  if (t.isPending) return <Loading label="Loading ticket…" shape="ticket" className="p-6" />;
   if (t.isError) return <p className="p-6 text-red">{(t.error as Error).message}</p>;
   const k = t.data;
   const articles = list<any>(kb.data).slice(0, 3);

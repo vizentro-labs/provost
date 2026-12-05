@@ -97,7 +97,7 @@ export function RelatedTickets({ number, status, onChanged }: { number: string; 
                 <p>Merge <b>{number}</b> into <b>{merging.number}</b>: {merging.title}?</p>
                 <ul className="list-disc space-y-1 pl-5 text-mute"><li>{number} is linked as a duplicate and cancelled.</li><li>Its requester is told the work continues on {merging.number}.</li><li>{merging.number} gets an internal note with who raised it and what they said.</li></ul>
                 {merge.isError && <p role="alert" className="text-red">{(merge.error as Error).message}</p>}
-                <div className="flex justify-end gap-2"><Button onClick={() => setMerging("pick")}>Back</Button><Button variant="primary" disabled={merge.isPending} onClick={() => merge.mutate(merging)}><GitMerge size={15} aria-hidden />{merge.isPending ? "Merging…" : "Merge"}</Button></div>
+                <div className="flex justify-end gap-2"><Button onClick={() => setMerging("pick")}>Back</Button><Button variant="primary" busy={merge.isPending} onClick={() => merge.mutate(merging)}><GitMerge size={15} aria-hidden />{merge.isPending ? "Merging…" : "Merge"}</Button></div>
               </div>
             )}
           </DialogContent>

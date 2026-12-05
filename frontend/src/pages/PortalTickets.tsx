@@ -26,7 +26,7 @@ export function MyRequests() {
           <button key={String(l)} aria-pressed={open === v} onClick={() => setOpen(v as boolean)} className={cn("-mb-px cursor-pointer border-b-2 pb-2 font-medium", open === v ? "border-navy text-navy" : "border-transparent text-mute hover:text-ink")}>{l as string}</button>
         ))}
       </div>
-      {q.isPending && <Loading className="mt-5" />}
+      {q.isPending && <Loading shape="list" className="mt-5" />}
       {q.data && q.data.data.length === 0 && <p className="mt-5 text-mute">{open ? "You have nothing open." : "You have not sent any requests yet."} <Link className="font-medium text-blue hover:underline" to="/portal">Get help</Link></p>}
       <ul className="mt-2">{q.data?.data.map((t) => (
         <li key={t.id}><Link to={`/portal/t/${t.number}`} className="flex items-baseline gap-4 rounded-xl px-3 py-3 hover:bg-paper">
@@ -81,7 +81,7 @@ export function MyRequest() {
     onSuccess: () => { toast("File removed"); qc.invalidateQueries({ queryKey: ["attachments", number] }); },
   });
   if (t.isError) return <p className="text-red">We could not find that request.</p>;
-  if (!t.data) return <Loading />;
+  if (!t.data) return <Loading shape="ticket" />;
   const k = t.data;
   const step = stepOf(k.status);
   const live = !["closed", "cancelled"].includes(k.status);
@@ -155,7 +155,7 @@ export function MyRequest() {
       </List>
       {live && <>
         <input ref={pick} type="file" multiple hidden aria-label="Choose files" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; if (l.length) upload.mutate(l); }} />
-        <Button className="mt-3" onClick={() => pick.current?.click()} disabled={upload.isPending}><Paperclip size={15} aria-hidden />{upload.isPending ? "Uploading…" : "Add a file"}</Button>
+        <Button className="mt-3" onClick={() => pick.current?.click()} busy={upload.isPending}><Paperclip size={15} aria-hidden />{upload.isPending ? "Uploading…" : "Add a file"}</Button>
       </>}
 
     </div>

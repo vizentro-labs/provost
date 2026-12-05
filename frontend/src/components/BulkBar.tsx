@@ -50,7 +50,7 @@ export function BulkBar({ refs, onClear, onDone }: { refs: string[]; onClear: ()
       {action === "team" && <Select aria-label="Team" className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Choose…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
       {action === "note" && <><Input aria-label="Note" placeholder="Note to add to each ticket" className="h-9 w-64" value={body} onChange={(e) => setBody(e.target.value)} />
         <label className="flex cursor-pointer items-center gap-1.5 text-sm"><Checkbox checked={internal} onChange={(e) => setInternal(e.target.checked)} />Internal</label></>}
-      <Button size="sm" variant="primary" disabled={!ready} onClick={() => m.mutate()}>{m.isPending ? "Applying…" : `Apply to ${refs.length}`}</Button>
+      <Button size="sm" variant="primary" disabled={!ready} busy={m.isPending} onClick={() => m.mutate()}>{m.isPending ? "Applying…" : `Apply to ${refs.length}`}</Button>
       {m.isError && <span role="alert" className="text-sm text-red">{(m.error as Error).message}</span>}
       <button onClick={onClear} aria-label="Clear selection" className="ml-auto grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-mute hover:bg-white hover:text-ink"><X size={16} aria-hidden /></button>
     </div>

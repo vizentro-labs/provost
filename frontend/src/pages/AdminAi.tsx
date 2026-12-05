@@ -75,8 +75,8 @@ function Form({ s }: { s: Settings }) {
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
       {checked && <p role="status" className={`flex items-start gap-2 text-sm ${checked.ok ? "text-green" : "text-red"}`}>{checked.ok ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden /> : <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />}{checked.text}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={save.isPending || !dirty || !s.can_store_key}>Save</Button>
-        <Button type="button" onClick={() => test.mutate()} disabled={test.isPending || dirty || !s.enabled}>{test.isPending ? "Testing…" : "Test the key"}</Button>
+        <Button type="submit" variant="primary" disabled={!dirty || !s.can_store_key} busy={save.isPending}>Save</Button>
+        <Button type="button" onClick={() => test.mutate()} disabled={dirty || !s.enabled} busy={test.isPending}>{test.isPending ? "Testing…" : "Test the key"}</Button>
         {s.key_set && <Button type="button" variant="danger" className="ml-auto" onClick={() => setRemoving(true)}>Remove key</Button>}
       </div>
       {dirty && s.enabled && <p className="text-sm text-mute">Save your changes, then test.</p>}

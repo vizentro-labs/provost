@@ -26,7 +26,7 @@ export default function Approvals() {
   return (
     <div className="mx-auto max-w-5xl px-6 py-8">
       <PageHeader title="Approvals" description="Changes that need your decision before they go ahead." />
-      {isPending && <Loading label="Loading approvals…" />}
+      {isPending && <Loading shape="list" label="Loading approvals…" />}
       {error && <p className="text-red">{(error as Error).message}</p>}
       {!isPending && rows.length === 0 && (
         <EmptyState>You're all caught up. New change requests will show up here and in the sidebar.</EmptyState>

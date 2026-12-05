@@ -145,7 +145,7 @@ export default function PortalForm({ builtIn }: { builtIn?: boolean }) {
         <div className="mt-8 flex flex-wrap items-center gap-4">
           {current > 0 && <Button type="button" className="h-11 px-5" onClick={() => setPage(current - 1)}><ArrowLeft size={16} aria-hidden />Back</Button>}
           {last
-            ? <Button key="send" type="submit" variant="primary" className="h-11 px-5" disabled={submit.isPending || uploading}><Send size={16} aria-hidden />{submit.isPending ? "Sending…" : "Send to the service desk"}</Button>
+            ? <Button key="send" type="submit" variant="primary" className="h-11 px-5" disabled={uploading} busy={submit.isPending}><Send size={16} aria-hidden />{submit.isPending ? "Sending…" : "Send to the service desk"}</Button>
             : <Button key="next" type="submit" variant="primary" className="h-11 px-5">Next<ArrowRight size={16} aria-hidden /></Button>}
           <Button type="button" className="h-11 px-5" disabled={uploading || saver.status === "saving" || isBlank([title, body, custom, who, files.map((f) => f.id)])} onClick={() => saver.save()}>Save as draft</Button>
           <DraftBadge status={saver.status} seeAt="/portal/requests" />

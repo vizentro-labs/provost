@@ -85,7 +85,7 @@ function ChannelForm({ onDone }: { onDone: () => void }) {
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={save.isPending || events.length === 0}>Add channel</Button>
+        <Button type="submit" variant="primary" disabled={events.length === 0} busy={save.isPending}>Add channel</Button>
       </div>
     </form>
   );
@@ -109,7 +109,7 @@ function HookForm({ onDone, onSecret }: { onDone: () => void; onSecret: (s: stri
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={save.isPending || events.length === 0}>Add webhook</Button>
+        <Button type="submit" variant="primary" disabled={events.length === 0} busy={save.isPending}>Add webhook</Button>
       </div>
     </form>
   );

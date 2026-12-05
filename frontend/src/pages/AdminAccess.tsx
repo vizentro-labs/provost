@@ -10,7 +10,7 @@ import { useToast } from "@/components/Toast";
 import { api, ApiError } from "@/lib/api";
 import { Avatar } from "@/components/Shell";
 import { Select } from "@/components/ui/select";
-import { PageHeader, EmptyState } from "@/components/ui/page";
+import { PageHeader, EmptyState, Loading } from "@/components/ui/page";
 import { Table, Th, Td } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { List } from "@/components/ui/list";
@@ -48,10 +48,11 @@ export function TeamsPage() {
       <PageHeader title="Teams" description="Teams are the groups that own work. Members of a team see its tickets, and dashboards can be shared with it. Staff whose role does not include “see every team’s tickets” only see their own teams’ work." />
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate(); }} className="mb-6 flex max-w-md gap-2">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New team name, e.g. Network" aria-label="New team name" />
-        <Button type="submit" variant="primary" disabled={!name.trim() || add.isPending}><Plus size={15} aria-hidden />Create</Button>
+        <Button type="submit" variant="primary" disabled={!name.trim()} busy={add.isPending}><Plus size={15} aria-hidden />Create</Button>
       </form>
       {add.isError && <p className="mb-3 text-sm text-red">{msg(add.error)}</p>}
-      <List>
+      {teams.isPending && <Loading shape="list" label="Loading teams…" />}
+      <List className={teams.data ? undefined : "hidden"}>
         {teams.data?.data.map((t) => (
           <li key={t.id}>
             <button onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id} className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left hover:bg-paper">
@@ -119,7 +120,7 @@ export function PeoplePage() {
       <PageHeader title="People">
         <Button variant="primary" onClick={() => setAdding(true)}><UserPlus size={15} aria-hidden />Add person</Button>
       </PageHeader>
-      <Table>
+      {users.isPending ? <Loading shape="table" label="Loading people…" /> : <Table>
           <thead><tr><Th>Person</Th><Th>Access</Th><Th>Status</Th><Th><span className="sr-only">Password</span></Th></tr></thead>
           <tbody>
             {users.data?.data.map((u) => (
@@ -136,7 +137,7 @@ export function PeoplePage() {
               </tr>
             ))}
           </tbody>
-        </Table>
+        </Table>}
       <Dialog open={!!leaving} onOpenChange={(o) => !o && setLeaving(null)}>
         <DialogContent title={`Deactivate ${leaving?.name || leaving?.email}?`}>
           <p className="text-mute">They can no longer sign in. You can activate them again here.</p>
@@ -166,7 +167,7 @@ function AddPerson({ onClose, onDone }: { onClose: () => void; onDone: (n: strin
           </label>
           <PasswordField label="Password (optional)" autoComplete="new-password" value={f.password} onValue={(password) => setF({ ...f, password })} error={m.error instanceof ApiError ? m.error.errors?.password : undefined} hint="At least 12 characters. Leave empty if they use single sign-on." />
           {m.isError && <p className="text-sm text-red">{msg(m.error)}</p>}
-          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!f.email || !f.name || m.isPending}>Add</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!f.email || !f.name} busy={m.isPending}>Add</Button></div>
         </form>
       </DialogContent>
     </Dialog>
@@ -248,7 +249,7 @@ function RoleEditor({ role, onClose, onDone }: { role?: Role; onClose: () => voi
             </div>
           </fieldset>
           {m.isError && <p className="text-sm text-red">{msg(m.error)}</p>}
-          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || !scopes.length || m.isPending}>Save role</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || !scopes.length} busy={m.isPending}>Save role</Button></div>
         </form>
       </DialogContent>
     </Dialog>

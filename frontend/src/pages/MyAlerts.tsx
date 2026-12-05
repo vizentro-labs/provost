@@ -39,7 +39,7 @@ function Form({ p }: { p: Prefs }) {
         {CHOICES.map(([k, label]) => <label key={k} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm"><Checkbox checked={ev.includes(k)} onChange={(e) => toggle(k, e.target.checked)} />{label}</label>)}
       </fieldset>
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
-      <Button type="submit" variant="primary" disabled={save.isPending || !dirty}>Save</Button>
+      <Button type="submit" variant="primary" disabled={!dirty} busy={save.isPending}>Save</Button>
     </form>
   );
 }

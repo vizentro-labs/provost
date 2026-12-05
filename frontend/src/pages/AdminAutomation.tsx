@@ -140,7 +140,7 @@ function RuleForm({ initial, onDone }: { initial: Rule; onDone: () => void }) {
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={!r.name.trim() || save.isPending}>Save rule</Button>
+        <Button type="submit" variant="primary" disabled={!r.name.trim()} busy={save.isPending}>Save rule</Button>
       </div>
     </form>
   );

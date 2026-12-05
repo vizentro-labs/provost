@@ -1,3 +1,4 @@
+import { Loading } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp, Pencil, Table2, Search, Trash2, BarChart3 } from "lucide-react";
@@ -17,7 +18,7 @@ const DRILL: Record<string, string> = { status: "status", kind: "kind", priority
 export function WidgetBody({ w, asTable }: { w: Widget; asTable?: boolean }) {
   const nav = useNavigate();
   const r = useReport(ready(w.query));
-  if (r.isPending) return <div className="h-24 animate-pulse rounded-lg bg-paper" aria-label="Loading" />;
+  if (r.isPending) return <Loading shape="block" />;
   if (r.isError) return <p className="text-sm text-red">{(r.error as Error).message}</p>;
   const d = r.data;
   const metric = w.query.metric;
