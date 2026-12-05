@@ -16,9 +16,6 @@ import (
 	"github.com/vizentro-labs/provost/internal/httpx"
 )
 
-// passwordSession names the sessions made by password sign-in, so SSO enforcement can end exactly those.
-const passwordSession = "Password session"
-
 // dummyHash is verified when no account matches, so a missing account takes as long as a wrong password.
 var dummyHash = auth.HashPassword("no account has this password")
 
@@ -82,7 +79,7 @@ func (s *Server) newPasswordSession(ctx context.Context, tx pgx.Tx, ws, user uui
 	}
 	expires := time.Now().Add(ttl)
 	_, err := tx.Exec(ctx, `INSERT INTO api_tokens (id, workspace_id, user_id, name, prefix, token_hash, scopes, expires_at, kind)
-		VALUES ($1,$2,$3,$4,$5,$6,'{}',$7,'session')`, uuid.Must(uuid.NewV7()), ws, user, passwordSession, prefix, hash, expires)
+		VALUES ($1,$2,$3,$4,$5,$6,'{}',$7,'session')`, uuid.Must(uuid.NewV7()), ws, user, auth.PasswordSession, prefix, hash, expires)
 	return plain, expires, err
 }
 
@@ -256,7 +253,7 @@ func (s *Server) storePassword(r *http.Request, p *auth.Principal, user uuid.UUI
 		}
 		if _, err := tx.Exec(r.Context(), `UPDATE api_tokens SET revoked_at=now()
 			WHERE user_id=$1 AND workspace_id=$2 AND kind='session' AND name=$3 AND id<>$4 AND revoked_at IS NULL`,
-			user, p.WorkspaceID, passwordSession, p.TokenID); err != nil {
+			user, p.WorkspaceID, auth.PasswordSession, p.TokenID); err != nil {
 			return err
 		}
 		return audit.Record(r.Context(), tx, p.WorkspaceID, p, audit.Entry{Action: action, EntityType: "user", EntityID: &user})

@@ -310,7 +310,7 @@ func (d *Deliverer) Handle(ctx context.Context, j jobs.Job) error {
 	}
 }
 
-// Cleanup deletes old dispatched outbox rows and idempotency keys.
+// Cleanup deletes rows that have served their purpose: dispatched events, idempotency keys, expired sessions and codes.
 func Cleanup(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, err := pool.Exec(ctx, `DELETE FROM outbox_events WHERE dispatched_at < now() - interval '3 days'`); err != nil {
 		return err
@@ -333,6 +333,17 @@ func Cleanup(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, err := pool.Exec(ctx, `DELETE FROM sso_states WHERE expires_at < now()`); err != nil {
 		return err
 	}
-	_, err := pool.Exec(ctx, `DELETE FROM sso_codes WHERE expires_at < now()`)
+	if _, err := pool.Exec(ctx, `DELETE FROM sso_codes WHERE expires_at < now()`); err != nil {
+		return err
+	}
+	// Short-lived credentials, kept a week after expiry for troubleshooting. Personal and service tokens stay:
+	// their owners list them. The audit log keeps its own record and does not reference these rows.
+	if _, err := pool.Exec(ctx, `DELETE FROM api_tokens WHERE kind IN ('session', 'assertion', 'oauth') AND expires_at < now() - interval '7 days'`); err != nil {
+		return err
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM oauth_codes WHERE expires_at < now()`); err != nil {
+		return err
+	}
+	_, err := pool.Exec(ctx, `DELETE FROM oauth_refresh_tokens WHERE expires_at < now()`)
 	return err
 }

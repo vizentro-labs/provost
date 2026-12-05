@@ -16,7 +16,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vizentro-labs/provost/internal/api"
+	"github.com/vizentro-labs/provost/internal/auth"
 	"github.com/vizentro-labs/provost/internal/db"
+	"github.com/vizentro-labs/provost/internal/events"
 )
 
 // call makes a request, requires a status and returns the decoded object, if any.
@@ -83,6 +85,51 @@ func TestPasswordSignInIsThrottled(t *testing.T) {
 		call(t, "POST", "/api/v1/auth/login", "", body, 401)
 	}
 	call(t, "POST", "/api/v1/auth/login", "", body, 429)
+}
+
+func TestDemotedAdminLosesPasswordSessionUnderSSO(t *testing.T) {
+	tn := newTenant(t)
+	email := "demote-" + uuid.NewString() + "@example.test"
+	u := call(t, "POST", "/api/v1/users", tn.token, map[string]any{"email": email, "name": "Dee", "role": "admin", "password": "a long enough password"}, 201)
+	_, err := pool.Exec(context.Background(), `INSERT INTO sso_providers (id, workspace_id, name, type, issuer, client_id, client_secret_enc, active) VALUES ($1,$2,'idp','oidc','https://idp.example.test','c','\x',true)`, uuid.Must(uuid.NewV7()), tn.ws)
+	must(t, err)
+	call(t, "PATCH", "/api/v1/workspace", tn.token, map[string]any{"sso_enforcement": "members"}, 200)
+	session := call(t, "POST", "/api/v1/auth/login", "", map[string]any{"email": email, "password": "a long enough password"}, 200)["token"].(string)
+	call(t, "GET", "/api/v1/me", session, nil, 200)
+	call(t, "PATCH", "/api/v1/users/"+u["id"].(string), tn.token, map[string]any{"role": "agent"}, 200)
+	call(t, "GET", "/api/v1/me", session, nil, 403)
+}
+
+func TestMCPHonoursTokenAddressAllowlist(t *testing.T) {
+	tn := newTenant(t)
+	token := tn.mintToken(tn.admin, nil)
+	_, err := pool.Exec(context.Background(), `UPDATE api_tokens SET allowed_cidrs='{203.0.113.0/24}' WHERE token_hash=$1`, auth.Hash(token))
+	must(t, err)
+	r := do("POST", "/mcp", token, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, "Content-Type", "application/json")
+	expect(t, r, 403, "")
+}
+
+func TestCleanupDropsOnlyLongExpiredShortLivedTokens(t *testing.T) {
+	tn := newTenant(t)
+	ctx := context.Background()
+	add := func(kind, age string) uuid.UUID {
+		id := uuid.Must(uuid.NewV7())
+		_, hash, prefix := auth.NewToken()
+		_, err := pool.Exec(ctx, `INSERT INTO api_tokens (id, workspace_id, user_id, name, prefix, token_hash, scopes, kind, expires_at)
+			VALUES ($1,$2,$3,'t',$4,$5,'{}',$6, now() - $7::interval)`, id, tn.ws, tn.admin, prefix, hash, kind, age)
+		must(t, err)
+		return id
+	}
+	gone := []uuid.UUID{add("session", "8 days"), add("oauth", "8 days"), add("assertion", "8 days")}
+	kept := []uuid.UUID{add("session", "1 day"), add("pat", "30 days"), add("service", "30 days")}
+	must(t, events.Cleanup(ctx, pool))
+	count := func(ids []uuid.UUID) (n int) {
+		must(t, pool.QueryRow(ctx, `SELECT count(*) FROM api_tokens WHERE id = ANY($1)`, ids).Scan(&n))
+		return n
+	}
+	if count(gone) != 0 || count(kept) != len(kept) {
+		t.Fatalf("cleanup kept %d of the expired and %d of %d others", count(gone), count(kept), len(kept))
+	}
 }
 
 func TestSignInRefusesCrossSiteForms(t *testing.T) {

@@ -20,6 +20,10 @@ import (
 
 const TokenPrefix = "pvt_"
 
+// PasswordSession names the sessions made by password sign-in, which SSO enforcement treats like personal
+// access tokens.
+const PasswordSession = "Password session"
+
 // AllScopes is the closed set of scope names a token may carry.
 var AllScopes = []string{
 	"tickets:read", "tickets:write", "cmdb:read", "cmdb:write",
@@ -191,15 +195,16 @@ func (s *Store) Authenticate(ctx context.Context, header string) (*Principal, er
 		nets    []netip.Prefix
 		active  bool
 		enforce string
+		name    string
 		custom  []string
 	)
 	err := s.pool.QueryRow(ctx, `
 		SELECT t.id, t.user_id, t.workspace_id, t.scopes, t.expires_at, t.kind, t.allowed_cidrs,
-		       u.role, u.kind, u.email, u.active, w.sso_enforcement,
+		       u.role, u.kind, u.email, u.active, w.sso_enforcement, t.name,
 		       (SELECT cr.scopes FROM custom_roles cr WHERE cr.id = u.custom_role_id)
 		FROM api_tokens t JOIN users u ON u.id = t.user_id JOIN workspaces w ON w.id = t.workspace_id
 		WHERE t.token_hash = $1 AND t.revoked_at IS NULL`, h[:]).
-		Scan(&p.TokenID, &p.UserID, &p.WorkspaceID, &scopes, &expires, &p.TokenKind, &nets, &p.Role, &p.Kind, &p.Email, &active, &enforce, &custom)
+		Scan(&p.TokenID, &p.UserID, &p.WorkspaceID, &scopes, &expires, &p.TokenKind, &nets, &p.Role, &p.Kind, &p.Email, &active, &enforce, &name, &custom)
 	if err == pgx.ErrNoRows {
 		return nil, httpx.Unauthorized("invalid or revoked token")
 	}
@@ -214,6 +219,10 @@ func (s *Store) Authenticate(ctx context.Context, header string) (*Principal, er
 	}
 	if p.TokenKind == "pat" && PATBlocked(enforce, p.Kind, p.Role) {
 		return nil, httpx.Forbidden("this workspace requires SSO sign-in; personal access tokens are disabled for your account")
+	}
+	// Checked here as well as when enforcement changes: a person's role can change afterwards.
+	if p.TokenKind == "session" && name == PasswordSession && PATBlocked(enforce, p.Kind, p.Role) {
+		return nil, httpx.Forbidden("this workspace requires SSO sign-in; password sign-in is disabled for your account")
 	}
 	p.Scopes = ScopesFor(p.Role, custom, scopes)
 	p.AllowedNets = nets
