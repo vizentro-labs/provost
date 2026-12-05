@@ -15,12 +15,12 @@
 ![MCP](https://img.shields.io/badge/MCP-server-8A2BE2)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-[Quick start](#-quick-start) ·
-[Live demo data](#-try-it-full-of-data) ·
-[Features](#-features) ·
-[Free vs paid](#-free-and-paid) ·
-[Develop](#-develop) ·
-[Docs](#-documentation)
+[Quick start](#quick-start) ·
+[Live demo data](#try-it-full-of-data) ·
+[Features](#features) ·
+[Free vs paid](#free-and-paid) ·
+[Develop](#develop) ·
+[Docs](#documentation)
 
 <img src="docs/images/dashboard.png" alt="The Provost service desk dashboard" width="900">
 
@@ -35,23 +35,23 @@
 - **AI that stays in its lane.** An MCP server lets agents work tickets with their own scoped tokens, and every action is labelled as an agent in the history. The portal assistant runs on **your** AI key and only drafts a ticket: people always review and send.
 - **Self-host or hosted.** The core is open source (AGPL-3.0). Run it yourself, or let us run it.
 
-## ✨ Features
+## Features
 
 | | |
 |---|---|
-| 🎫 **Tickets** | Incidents, requests and changes with a full history, links, attachments, bulk actions and live presence. |
-| 🧭 **Queue and routing** | Forms, rules and teams decide where a ticket lands. Take it, assign it, escalate it. |
-| 🙋 **End-user portal** | A calm place to raise a request, follow it and find answers. Guided intake with an optional AI assistant. |
-| ✅ **Approvals** | Change approval, approver reminders and a decision trail. |
-| ⏱️ **SLAs** | Response and resolution targets, business calendars, pause and resume with credit, warnings and breaches in the history. |
-| 📚 **Knowledge base** | Articles suggested on the ticket and in the portal. |
-| 🗂️ **Assets** | A configuration register with relationships and impact. |
-| 📊 **Dashboards and search** | Ready-made dashboards per role, shareable, with a query builder. Every chart has a table view. |
-| ⚡ **Automation** | Rules that react to events, with a visible audit trail. |
-| 🔔 **Notifications** | Slack, Microsoft Teams, Discord, email and signed webhooks. No accounts or apps needed, only a webhook address. |
-| 🤖 **MCP and API** | REST with an OpenAPI spec, scoped tokens, and an MCP server for agents. |
-| 🔐 **Security** | Sign-in with Google, Microsoft Entra ID, Okta, OIDC or SAML; encrypted stored secrets; SSRF-safe outbound calls; an audit log. |
-| 🩺 **Operations** | Admin overview, p50/p95/p99 performance graphs, Prometheus metrics, a licence page and a clean admin menu. |
+| **Tickets** | Incidents, requests and changes with a full history, links, attachments, bulk actions and live presence. |
+| **Queue and routing** | Forms, rules and teams decide where a ticket lands. Take it, assign it, escalate it. |
+| **End-user portal** | A calm place to raise a request, follow it and find answers. Guided intake with an optional AI assistant. |
+| **Approvals** | Change approval, approver reminders and a decision trail. |
+| **SLAs** | Response and resolution targets, business calendars, pause and resume with credit, warnings and breaches in the history. |
+| **Knowledge base** | Articles suggested on the ticket and in the portal. |
+| **Assets** | A configuration register with relationships and impact. |
+| **Dashboards and search** | Ready-made dashboards per role, shareable, with a query builder. Every chart has a table view. |
+| **Automation** | Rules that react to events, with a visible audit trail. |
+| **Notifications** | Slack, Microsoft Teams, Discord, email and signed webhooks. No accounts or apps needed, only a webhook address. |
+| **MCP and API** | REST with an OpenAPI spec, scoped tokens, and an MCP server for agents. |
+| **Security** | Sign-in with Google, Microsoft Entra ID, Okta, OIDC or SAML; encrypted stored secrets; SSRF-safe outbound calls; an audit log. |
+| **Operations** | Admin overview, p50/p95/p99 performance graphs, Prometheus metrics, a licence page and a clean admin menu. |
 
 <table>
 <tr>
@@ -64,7 +64,7 @@
 </tr>
 </table>
 
-## 🚀 Quick start
+## Quick start
 
 You need Docker with Compose.
 
@@ -87,7 +87,7 @@ That signs you in as `admin@example.com`. You get the support console (queue, da
 - Data lives in the `pgdata` volume. `docker compose down` keeps it; `docker compose down -v` wipes it.
 - Email, single sign-on, retention, AI and the rest are environment variables: see [`backend/README.md`](backend/README.md).
 
-## 🧪 Try it full of data
+## Try it full of data
 
 A second stack ships a made-up company, Harborline Logistics, four months into using Provost: about 165 people in six teams, roughly 900 tickets with conversations and SLA results, a live major incident, changes waiting for approval, forms, articles, assets, dashboards and rules.
 
@@ -114,7 +114,7 @@ Open <http://localhost:8081/>, choose **Sign in with token**, and pick whose eye
 
 </details>
 
-## 💶 Free and paid
+## Free and paid
 
 What staff use every day is free. What a company's managers and security reviewers ask for is paid. Full details and the reasoning are in [`docs/editions.md`](docs/editions.md).
 
@@ -129,7 +129,7 @@ What staff use every day is free. What a company's managers and security reviewe
 
 Self-installs unlock paid features with a signed licence key (`PROVOST_LICENCE`), checked offline. The hosted service uses plans instead. Questions: <support@vizentro.com>.
 
-## 🛠️ Develop
+## Develop
 
 ```bash
 # Backend: Go 1.26 and PostgreSQL 15+
@@ -157,7 +157,7 @@ docs/       Editions, legal pack, hosted-service terms, research and reports
 
 Design rules for the console live in [`frontend/DESIGN.md`](frontend/DESIGN.md). New files for paid features must be named `ee_*` and carry the licence header; CI checks it with `ee/check-headers.sh`.
 
-## 📖 Documentation
+## Documentation
 
 | | |
 |---|---|
@@ -166,11 +166,11 @@ Design rules for the console live in [`frontend/DESIGN.md`](frontend/DESIGN.md).
 | [`SECURITY.md`](SECURITY.md) | Reporting a vulnerability |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to contribute (a CLA applies) |
 
-## 🤝 Contributing and security
+## Contributing and security
 
 Pull requests are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: contributions are accepted under the [CLA](CLA.md). Found a vulnerability? Please do **not** open a public issue; follow [`SECURITY.md`](SECURITY.md).
 
-## 📜 Licence
+## Licence
 
 Everything except `ee/` is under the [GNU AGPL-3.0](LICENSE). `ee/` and files named `ee_*` are under the [Provost Enterprise Licence](ee/LICENSE.md). The name and logo are covered by [`TRADEMARK.md`](TRADEMARK.md). See [`NOTICE`](NOTICE).
 
