@@ -13,3 +13,12 @@ Provost Enterprise Licence. Contributions to `ee/` are welcome, but you are givi
 right to sell them (see `CLA.md`, section 2).
 
 Security problems: do not open a public issue. Email support@vizentro.com.
+
+## Branches and pull requests
+
+- `main` is the only long-lived branch and should always be releasable. Do not push to it directly.
+- Branch from `main` and keep the branch short-lived. Name it `feat/…`, `fix/…`, `docs/…` or `chore/…`.
+- Open a pull request into `main`. It needs one approval, and passing checks where the repository has them.
+- Pull requests are squash-merged, and the branch is deleted after merging.
+- The approval must come from a code owner (see `.github/CODEOWNERS`).
+- Releases are tags on `main` named `vX.Y.Z`; pushing one publishes the container image.
