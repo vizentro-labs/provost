@@ -1,7 +1,7 @@
 # Provost Helm values. Everything the app reads from PROVOST_* environment variables is set here.
 
 image:
-  repository: ghcr.io/vizentro-labs/provost   # build with backend/Dockerfile and push; no image is published yet
+  repository: ghcr.io/vizentro-labs/provost   # published for each v* tag by .github/workflows/image.yml
   tag: ""                                      # defaults to the chart appVersion
   pullPolicy: IfNotPresent
 imagePullSecrets: []
