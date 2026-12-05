@@ -18,6 +18,8 @@ import { ReplyPicker } from "@/components/Replies";
 import { AttachButton, CommentFiles, DraftChips, TicketFiles, useDraftFiles } from "@/components/Files";
 import { useToast } from "@/components/Toast";
 import { describeEvent } from "@/lib/history";
+import { Loading } from "@/components/ui/page";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const list = <T,>(r: any): T[] => (Array.isArray(r) ? r : r?.data ?? []);
 const fmt = (m: number) => { const a = Math.abs(m); return a >= 2880 ? `${Math.round(a / 1440)}d` : a >= 120 ? `${Math.round(a / 60)}h` : `${a}m`; };
@@ -78,7 +80,7 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
     onSuccess: () => { toast(`Took ${number}`); refresh(); }, onError: (e: Error) => setErr(e.message),
   });
 
-  if (t.isPending) return <p className="p-6 text-mute">Loading ticket…</p>;
+  if (t.isPending) return <Loading label="Loading ticket…" className="p-6" />;
   if (t.isError) return <p className="p-6 text-red">{(t.error as Error).message}</p>;
   const k = t.data;
   const articles = list<any>(kb.data).slice(0, 3);
@@ -165,7 +167,7 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
               <div className="flex items-center gap-3">
                 <AttachButton draft={draft} />
                 <ReplyPicker current={note} fillWith={{ requester: user(k.requester_id)?.name?.split(" ")[0] ?? "there", number: k.number, agent: me?.user?.name?.split(" ")[0] ?? "" }} onInsert={(t) => setNote((n) => (n.trim() ? n.replace(/\s*$/, "\n\n") + t : t))} />
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-mute"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /><Lock size={14} aria-hidden />Internal note</label>
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-mute"><Checkbox checked={internal} onChange={(e) => setInternal(e.target.checked)} /><Lock size={14} aria-hidden />Internal note</label>
               </div>
               <Button variant="primary" disabled={(!note.trim() && !draft.ids.length) || draft.busy || comment.isPending} onClick={() => comment.mutate()}><Send size={15} aria-hidden />{internal ? "Save note" : "Send reply"}</Button>
             </div>

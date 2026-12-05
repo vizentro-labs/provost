@@ -17,6 +17,8 @@ import { DraftBadge } from "@/components/DraftBadge";
 import { DraftList } from "@/components/DraftList";
 import { isBlank, useDraft, useDrafts } from "@/lib/drafts";
 import { Select } from "@/components/ui/select";
+import { Loading } from "@/components/ui/page";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const LEVELS = [{ id: 1, label: "High" }, { id: 2, label: "Medium" }, { id: 3, label: "Low" }];
 const KINDS = [{ id: "incident", label: "Incident: something is broken" }, { id: "request", label: "Request: something is needed" }, { id: "problem", label: "Problem: find a root cause" }, { id: "change", label: "Change: planned work" }];
@@ -60,7 +62,7 @@ export default function NewTicketPage() {
     onSuccess: async (t) => { await saver.discard(); toast(`Created ${t.number} for ${who!.name || who!.email || "them"}`); qc.invalidateQueries({ queryKey: ["queue"] }); qc.invalidateQueries({ queryKey: ["queue-count"] }); nav(`/ticket/${t.number}`); },
   });
   const ok = !!who && title.trim().length > 0 && !create.isPending;
-  if (draftId && drafts.isPending) return <p className="p-6 text-mute">Loading draft…</p>;
+  if (draftId && drafts.isPending) return <Loading label="Loading draft…" className="p-6" />;
   return (
     <div className="min-h-full bg-sheet">
     <div className="mx-auto max-w-6xl px-6 py-10">
@@ -79,7 +81,7 @@ export default function NewTicketPage() {
             <label className="block text-sm font-semibold">Urgency<Select className={`${selectCls} mt-1 block w-full font-normal`} value={urgency} onChange={(e) => setUrgency(Number(e.target.value))}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</Select></label>
             <label className="block text-sm font-semibold">Team<Select className={`${selectCls} mt-1 block w-full font-normal`} value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Route automatically</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></label>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />Assign it to me</label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={mine} onChange={(e) => setMine(e.target.checked)} />Assign it to me</label>
           {create.isError && <p role="alert" className="text-sm text-red">{(create.error as Error).message}</p>}
           <div className="flex items-center justify-end gap-3"><DraftBadge status={saver.status} /><Button type="button" onClick={() => nav("/queue")}>Cancel</Button><Button type="button" disabled={saver.status === "saving" || isBlank([who, title, desc])} onClick={() => saver.save()}>Save as draft</Button><Button type="submit" variant="primary" disabled={!ok}>{create.isPending ? "Creating…" : "Create ticket"}</Button></div>
         </form>

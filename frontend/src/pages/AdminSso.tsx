@@ -8,6 +8,8 @@ import { Select } from "@/components/ui/select";
 import { selectCls } from "@/components/QueryBuilder";
 import { useToast } from "@/components/Toast";
 import { api, type ApiError } from "@/lib/api";
+import { PageHeader, EmptyState } from "@/components/ui/page";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type Provider = { id: string; name: string; type: string; issuer: string; client_id: string; allowed_domains: string[]; auto_provision: boolean; default_role: string; active: boolean };
 type List = { data: Provider[]; callback_url: string; saml_metadata_url_template: string };
@@ -60,8 +62,8 @@ function Editor({ p, callback, saml, onClose }: { p: Provider | null; callback: 
         </>
       )}
       <label className="block text-sm font-semibold">Allowed email domains <span className="font-normal text-mute">({type === "google" ? "required for Google" : "optional"}, separated by commas)</span><Input value={domains} onChange={(e) => setDomains(e.target.value)} required={type === "google"} className="mt-1" placeholder="example.com" autoComplete="off" /></label>
-      <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Create an account the first time someone signs in</label>
-      <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />Provider is on</label>
+      <label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={auto} onChange={(e) => setAuto(e.target.checked)} />Create an account the first time someone signs in</label>
+      <label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={active} onChange={(e) => setActive(e.target.checked)} />Provider is on</label>
       {save.isError && <p role="alert" className="text-sm text-red">{Object.values((save.error as ApiError).errors ?? {}).join(". ") || save.error.message}</p>}
       <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={save.isPending}>{p ? "Save" : "Add provider"}</Button></div>
     </form>
@@ -82,10 +84,11 @@ export default function AdminSso() {
   const list = q.data?.data ?? [];
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="mb-2 flex items-center gap-3"><h1 className="display text-2xl font-semibold">Sign-in providers</h1><Button variant="primary" className="ml-auto" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />Add provider</Button></div>
-      <p className="mb-6 max-w-2xl text-mute">Let people sign in with your company account. One provider is free; a second needs a licence. To require single sign-on, use Workspace settings.</p>
+      <PageHeader title="Sign-in providers" description="Let people sign in with your company account. One provider is free; a second needs a licence. To require single sign-on, use Workspace settings.">
+        <Button variant="primary" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />Add provider</Button>
+      </PageHeader>
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
-      {q.isSuccess && list.length === 0 && <p className="text-sm text-mute">No provider yet. People sign in with a password.</p>}
+      {q.isSuccess && list.length === 0 && <EmptyState action={<Button onClick={() => setEdit("new")}>Add provider</Button>}>No provider yet. People sign in with a password.</EmptyState>}
       {list.length > 0 && (
         <ul className="max-w-2xl divide-y divide-line rounded-xl border border-line">
           {list.map((p) => (

@@ -10,6 +10,8 @@ import { selectCls } from "@/components/QueryBuilder";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import { when } from "@/lib/utils";
+import { PageHeader, EmptyState } from "@/components/ui/page";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type Channel = { id: string; name: string; type: string; url_host: string; events: string[]; active: boolean };
 type Hook = { id: string; url: string; events: string[]; active: boolean; created_at: string };
@@ -37,11 +39,11 @@ function EventPicker({ value, onChange }: { value: string[]; onChange: (v: strin
     <fieldset>
       <legend className="mb-1 text-sm font-semibold">Send a message when</legend>
       <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-        <input type="checkbox" checked={all} onChange={(e) => onChange(e.target.checked ? [ALL] : ["ticket.created"])} className="h-4 w-4 accent-navy" />Anything happens to a ticket
+        <Checkbox checked={all} onChange={(e) => onChange(e.target.checked ? [ALL] : ["ticket.created"])} className="h-4 w-4 accent-navy" />Anything happens to a ticket
       </label>
       {!all && EVENTS.map(([v, l]) => (
         <label key={v} className="flex min-h-9 cursor-pointer items-center gap-2 pl-6 text-sm">
-          <input type="checkbox" checked={value.includes(v)} onChange={(e) => onChange(e.target.checked ? [...value, v] : value.filter((x) => x !== v))} className="h-4 w-4 accent-navy" />{l}
+          <Checkbox checked={value.includes(v)} onChange={(e) => onChange(e.target.checked ? [...value, v] : value.filter((x) => x !== v))} className="h-4 w-4 accent-navy" />{l}
         </label>
       ))}
     </fieldset>
@@ -142,14 +144,12 @@ export default function AdminNotifications() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="mb-2 flex flex-wrap items-center gap-3">
-        <h1 className="display text-2xl font-semibold">Notifications</h1>
-        <Button variant="primary" className="ml-auto" onClick={() => setAddingChannel(true)}><Plus size={15} aria-hidden />Add channel</Button>
-      </div>
-      <p className="mb-6 max-w-2xl text-mute">Send ticket events to Slack, Microsoft Teams, Discord or an email list. You only need the channel’s webhook address; no account is shared with Provost.</p>
+      <PageHeader title="Notifications" description="Send ticket events to Slack, Microsoft Teams, Discord or an email list. You only need the channel’s webhook address; no account is shared with Provost.">
+        <Button variant="primary" onClick={() => setAddingChannel(true)}><Plus size={15} aria-hidden />Add channel</Button>
+      </PageHeader>
 
       {channels.isError && <p role="alert" className="text-sm text-red">{channels.error.message}</p>}
-      {channels.data?.data.length === 0 && <p className="rounded-xl border border-line p-6 text-mute">No channels yet. Add one so your team hears about new and overdue tickets where it already works.</p>}
+      {channels.data?.data.length === 0 && <EmptyState action={<Button onClick={() => setAddingChannel(true)}>Add channel</Button>}>No channels yet. Add one so your team hears about new and overdue tickets where it already works.</EmptyState>}
       {!!channels.data?.data.length && (
         <ul className="divide-y divide-line rounded-xl border border-line">
           {channels.data.data.map((c) => {
@@ -176,7 +176,7 @@ export default function AdminNotifications() {
         <Button className="ml-auto" onClick={() => setAddingHook(true)}><Plus size={15} aria-hidden />Add webhook</Button>
       </div>
       <p className="mb-4 max-w-2xl text-sm text-mute">For tools Provost has no channel for, it can post every event as signed JSON to an address you choose. Each webhook has a secret so the receiver can check the message really came from here.</p>
-      {hooks.data?.data.length === 0 && <p className="text-sm text-mute">None yet.</p>}
+      {hooks.data?.data.length === 0 && <EmptyState>None yet.</EmptyState>}
       {!!hooks.data?.data.length && (
         <ul className="divide-y divide-line rounded-xl border border-line">
           {hooks.data.data.map((h) => (

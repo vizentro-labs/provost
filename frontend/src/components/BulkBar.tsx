@@ -9,6 +9,7 @@ import { useDirectory } from "@/lib/directory";
 import { useAuth } from "@/lib/auth";
 import { STATUSES } from "@/lib/reports";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type Result = { data: { ref: string; ok: boolean; error?: string }[]; succeeded: number; failed: number };
 const ACTIONS = [
@@ -48,7 +49,7 @@ export function BulkBar({ refs, onClear, onDone }: { refs: string[]; onClear: ()
       {action === "priority" && <Select aria-label="Priority" className={selectCls} value={priority} onChange={(e) => setPriority(Number(e.target.value))}>{[1, 2, 3, 4].map((p) => <option key={p} value={p}>P{p}</option>)}</Select>}
       {action === "team" && <Select aria-label="Team" className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Choose…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
       {action === "note" && <><Input aria-label="Note" placeholder="Note to add to each ticket" className="h-9 w-64" value={body} onChange={(e) => setBody(e.target.value)} />
-        <label className="flex cursor-pointer items-center gap-1.5 text-sm"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />Internal</label></>}
+        <label className="flex cursor-pointer items-center gap-1.5 text-sm"><Checkbox checked={internal} onChange={(e) => setInternal(e.target.checked)} />Internal</label></>}
       <Button size="sm" variant="primary" disabled={!ready} onClick={() => m.mutate()}>{m.isPending ? "Applying…" : `Apply to ${refs.length}`}</Button>
       {m.isError && <span role="alert" className="text-sm text-red">{(m.error as Error).message}</span>}
       <button onClick={onClear} aria-label="Clear selection" className="ml-auto grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-mute hover:bg-white hover:text-ink"><X size={16} aria-hidden /></button>

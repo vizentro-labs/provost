@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/components/Toast";
+import { PageHeader, Loading } from "@/components/ui/page";
 
 export function KnowledgeList() {
   const [q, setQ] = useState("");
@@ -17,12 +18,11 @@ export function KnowledgeList() {
   const { can } = useAuth();
   return (
     <div className="mx-auto max-w-5xl px-6 py-8">
-      <div className="mb-6 flex items-center gap-4">
-        <h1 className="text-2xl font-semibold">Knowledge</h1>
-        <div className="relative ml-auto w-64"><Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-mute" aria-hidden /><Input aria-label="Search knowledge" placeholder="Search articles…" name="q" autoComplete="off" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <PageHeader title="Knowledge">
+        <div className="relative w-64"><Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-mute" aria-hidden /><Input aria-label="Search knowledge" placeholder="Search articles…" name="q" autoComplete="off" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {can("kb:write") && <Button variant="primary" asChild><Link to="/knowledge/new"><Plus size={16} aria-hidden />New article</Link></Button>}
-      </div>
-      {isPending && <p className="text-mute">Loading articles…</p>}
+      </PageHeader>
+      {isPending && <Loading label="Loading articles…" />}
       <ul className="flex flex-col">
         {rows.map((a) => (
           <li key={a.id}>

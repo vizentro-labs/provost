@@ -6,6 +6,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { QUESTION_TYPES, typeName } from "@/lib/formBlocks";
 import { api, type FieldDef, type Template } from "@/lib/api";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // Questions belong to the workspace, not to one form: any team's form can use them.
 
@@ -80,14 +81,14 @@ export function QuestionDialog({ question, initialType = "text", onClose, onSave
               <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
                 {KINDS.map(([v, l]) => (
                   <label key={v} className="flex cursor-pointer items-center gap-2">
-                    <input type="checkbox" checked={kinds.includes(v)} disabled={lockedKinds.has(v)} onChange={(e) => setKinds(e.target.checked ? [...kinds, v] : kinds.filter((k) => k !== v))} />{l}
+                    <Checkbox checked={kinds.includes(v)} disabled={lockedKinds.has(v)} onChange={(e) => setKinds(e.target.checked ? [...kinds, v] : kinds.filter((k) => k !== v))} />{l}
                   </label>
                 ))}
               </div>
             </fieldset>
             {question && (
               <label className="flex cursor-pointer items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-0.5" checked={active} disabled={usedBy.length > 0} onChange={(e) => setActive(e.target.checked)} />
+                <Checkbox className="mt-0.5" checked={active} disabled={usedBy.length > 0} onChange={(e) => setActive(e.target.checked)} />
                 <span>Available{usedBy.length > 0 && <span className="block text-mute">Remove it from every form before turning it off.</span>}</span>
               </label>
             )}

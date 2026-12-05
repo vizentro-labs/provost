@@ -7,6 +7,7 @@ import { isShown, offeredOptions, pagesOf } from "@/lib/formBlocks";
 import { cn } from "@/lib/utils";
 import type { Block, FieldDef } from "@/lib/api";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // One renderer for the real form and the editor's preview, so the two cannot drift apart.
 
@@ -42,10 +43,10 @@ function Question({ f, b, required, value, onChange, error, idPrefix }: {
   } else if (f.type === "multiselect") {
     const cur = (value as string[]) ?? [];
     control = <div className="flex flex-wrap gap-x-5 gap-y-2">{options.map((o) => (
-      <label key={o} className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={cur.includes(o)} onChange={(e) => onChange(e.target.checked ? [...cur, o] : cur.filter((x) => x !== o))} />{o}</label>
+      <label key={o} className="flex cursor-pointer items-center gap-2"><Checkbox checked={cur.includes(o)} onChange={(e) => onChange(e.target.checked ? [...cur, o] : cur.filter((x) => x !== o))} />{o}</label>
     ))}</div>;
   } else if (f.type === "boolean") {
-    control = <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" {...common} checked={!!value} onChange={(e) => onChange(e.target.checked)} />{b.placeholder || "Yes"}</label>;
+    control = <label className="flex cursor-pointer items-center gap-2"><Checkbox {...common} checked={!!value} onChange={(e) => onChange(e.target.checked)} />{b.placeholder || "Yes"}</label>;
   } else if (f.type === "long_text") {
     control = <Textarea {...common} placeholder={b.placeholder} value={String(value ?? "")} onChange={(e) => onChange(e.target.value || undefined)} />;
   } else if (f.type === "user") {

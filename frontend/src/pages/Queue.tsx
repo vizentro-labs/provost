@@ -18,6 +18,8 @@ import { BulkBar } from "@/components/BulkBar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { TicketPanel } from "@/components/TicketPanel";
 import { Select } from "@/components/ui/select";
+import { Loading } from "@/components/ui/page";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const PAGE = 50;
 const label = (id: string) => COLUMNS.find((c) => c.id === id)?.label ?? id;
@@ -191,7 +193,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
         {picked.size > 0 && <BulkBar refs={[...picked]} onClear={() => setPicked(new Set())} onDone={done} />}
         <div className="min-h-0 flex-1 overflow-auto pb-4">
           {unknown && <div className="px-5 py-8 text-mute"><p>This view no longer exists or is not shared with you.</p><Button size="sm" className="mt-3" onClick={() => pick(mode === "queue" ? "mine" : "all")}>Back to my queue</Button></div>}
-          {list.isPending && active && <p className="px-5 py-3 text-mute">Loading tickets…</p>}
+          {list.isPending && active && <Loading label="Loading tickets…" className="px-5 py-3" />}
           {list.isError && <p role="alert" className="px-5 py-3 text-red">{(list.error as Error).message}</p>}
           {empty && (
             <div className="flex flex-col items-start gap-3 px-5 py-8 text-mute">
@@ -204,7 +206,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
             <ul>
               {rows.map((t) => (
                 <li key={t.id} className="group relative">
-                  <input type="checkbox" aria-label={`Select ${t.number}`} checked={picked.has(t.number)} onChange={() => toggle(t.number)} className="absolute left-3 top-4 z-10 h-4 w-4 cursor-pointer" />
+                  <Checkbox aria-label={`Select ${t.number}`} checked={picked.has(t.number)} onChange={() => toggle(t.number)} className="absolute left-3 top-4 z-10 h-4 w-4 cursor-pointer" />
                   <button onClick={() => open(t)} aria-current={number === t.number}
                     className={cn("flex w-full cursor-pointer items-start gap-3 py-3 pl-11 pr-5 text-left transition-colors hover:bg-paper", number === t.number && "bg-tint hover:bg-tint")}>
                     <KindTile kind={t.kind} className={number === t.number ? "bg-white" : ""} />
@@ -224,7 +226,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
           {rows.length > 0 && !compact && (
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead className="sticky top-0 z-10 bg-white text-xs font-semibold uppercase tracking-wide text-mute"><tr>
-                <th className="w-12 border-b border-line py-2 pl-5 pr-3"><input type="checkbox" aria-label="Select all loaded tickets" checked={allOn} onChange={toggleAll} className="h-4 w-4 cursor-pointer" /></th>
+                <th className="w-12 border-b border-line py-2 pl-5 pr-3"><Checkbox aria-label="Select all loaded tickets" checked={allOn} onChange={toggleAll} className="h-4 w-4 cursor-pointer" /></th>
                 <th className="w-9 border-b border-line py-2"><span className="sr-only">Type</span></th>
                 {columns.map((c) => <th key={c} scope="col" className="border-b border-line px-3 py-2">{label(c)}</th>)}
                 <th className="w-20 border-b border-line py-2 pr-5"><span className="sr-only">Actions</span></th>
@@ -232,7 +234,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
               <tbody>
                 {rows.map((t) => (
                   <tr key={t.id} onClick={() => open(t)} className="group cursor-pointer border-b border-line/70 hover:bg-paper">
-                    <td className="py-2.5 pl-5 pr-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${t.number}`} checked={picked.has(t.number)} onChange={() => toggle(t.number)} className="h-4 w-4 cursor-pointer" /></td>
+                    <td className="py-2.5 pl-5 pr-3" onClick={(e) => e.stopPropagation()}><Checkbox aria-label={`Select ${t.number}`} checked={picked.has(t.number)} onChange={() => toggle(t.number)} className="h-4 w-4 cursor-pointer" /></td>
                     <td className="py-2.5"><KindTile kind={t.kind} className="h-6 w-6" /></td>
                     {columns.map((c) => (
                       <td key={c} className={cn("px-3 py-2.5", c === "title" ? "max-w-[26rem]" : "whitespace-nowrap")}>

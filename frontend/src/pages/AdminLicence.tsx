@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CircleSlash, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
+import { PageHeader } from "@/components/ui/page";
 
 type Status = { enforced: boolean; valid: boolean; customer?: string; features: string[]; expires_at?: string; in_grace: boolean; expired: boolean; message: string };
 
@@ -18,8 +19,7 @@ export default function AdminLicence() {
   const state = !s ? null : !s.enforced ? { ok: true, text: "Community build: every feature is available" } : s.valid && !s.in_grace ? { ok: true, text: s.customer ? `Licensed to ${s.customer}` : "Licence is valid" } : s.in_grace ? { ok: false, text: "Licence expired: paid features stay on for a short grace period" } : { ok: false, text: s.expired ? "Licence expired: paid features are off" : "No valid licence: paid features are off" };
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="display mb-2 text-2xl font-semibold">Licence</h1>
-      <p className="mb-6 max-w-2xl text-mute">The core of Provost is free and open source. A few features for larger organisations need a licence key. Everything else works with or without one.</p>
+      <PageHeader title="Licence" description="The core of Provost is free and open source. A few features for larger organisations need a licence key. Everything else works with or without one." />
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
       {s && state && (
         <>

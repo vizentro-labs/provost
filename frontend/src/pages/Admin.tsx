@@ -4,6 +4,7 @@ import { Activity, Bot, CircleCheck, Database, KeyRound, TriangleAlert, Users, t
 import { Bars } from "@/components/charts";
 import { api } from "@/lib/api";
 import { ago, cn, when } from "@/lib/utils";
+import { Loading } from "@/components/ui/page";
 
 type Overview = {
   server: { started_at: string; uptime_seconds: number; database_ms: number; mcp_enabled: boolean };
@@ -30,7 +31,7 @@ function Tile({ label, value, note, icon: I, tone = "ok" }: { label: string; val
 export default function Admin() {
   const o = useQuery({ queryKey: ["admin-overview"], queryFn: () => api<Overview>("/api/v1/admin/overview"), refetchInterval: 30_000 });
   const audit = useQuery({ queryKey: ["audit-recent"], queryFn: () => api<{ data: any[] }>("/api/v1/audit?limit=8"), retry: false });
-  if (o.isPending) return <p className="p-6 text-mute">Loading…</p>;
+  if (o.isPending) return <Loading className="p-6" />;
   if (o.isError) return <p className="p-6 text-red">{(o.error as Error).message}</p>;
   const d = o.data;
   const q = d.queue;

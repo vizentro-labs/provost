@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Check, GitBranch, ShieldCheck, X } from "lucide-react";
+import { Check, GitBranch, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { ago } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/Toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { PageHeader, EmptyState, Loading } from "@/components/ui/page";
 
 export default function Approvals() {
   const qc = useQueryClient();
@@ -24,12 +25,11 @@ export default function Approvals() {
   const rows: any[] = data?.data ?? [];
   return (
     <div className="mx-auto max-w-5xl px-6 py-8">
-      <h1 className="mb-1 text-2xl font-semibold">Approvals</h1>
-      <p className="mb-6 text-mute">Changes that need your decision before they go ahead.</p>
-      {isPending && <p className="text-mute">Loading approvals…</p>}
+      <PageHeader title="Approvals" description="Changes that need your decision before they go ahead." />
+      {isPending && <Loading label="Loading approvals…" />}
       {error && <p className="text-red">{(error as Error).message}</p>}
       {!isPending && rows.length === 0 && (
-        <div className="flex items-center gap-4 rounded-2xl bg-paper p-6"><ShieldCheck size={28} className="text-navy" aria-hidden /><div><p className="font-semibold">You're all caught up</p><p className="text-mute">New change requests will show up here and in the sidebar.</p></div></div>
+        <EmptyState>You're all caught up. New change requests will show up here and in the sidebar.</EmptyState>
       )}
       <ul className="flex flex-col gap-2">
         {rows.map((a) => (

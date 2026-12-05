@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/input";
 import { Status } from "@/components/ui/badge";
 import { DraftList } from "@/components/DraftList";
 import { AttachButton, CommentFiles, DraftChips, fmtSize, useDraftFiles } from "@/components/Files";
+import { Loading } from "@/components/ui/page";
 
 export function MyRequests() {
   const [open, setOpen] = useState(true);
@@ -24,7 +25,7 @@ export function MyRequests() {
           <button key={String(l)} aria-pressed={open === v} onClick={() => setOpen(v as boolean)} className={cn("-mb-px cursor-pointer border-b-2 pb-2 font-medium", open === v ? "border-navy text-navy" : "border-transparent text-mute hover:text-ink")}>{l as string}</button>
         ))}
       </div>
-      {q.isPending && <p className="mt-5 text-mute">Loading…</p>}
+      {q.isPending && <Loading className="mt-5" />}
       {q.data && q.data.data.length === 0 && <p className="mt-5 text-mute">{open ? "You have nothing open." : "You have not sent any requests yet."} <Link className="font-medium text-blue hover:underline" to="/portal">Get help</Link></p>}
       <ul className="mt-2">{q.data?.data.map((t) => (
         <li key={t.id}><Link to={`/portal/t/${t.number}`} className="flex items-baseline gap-4 rounded-xl px-3 py-3 hover:bg-paper">
@@ -79,7 +80,7 @@ export function MyRequest() {
     onSuccess: () => { toast("File removed"); qc.invalidateQueries({ queryKey: ["attachments", number] }); },
   });
   if (t.isError) return <p className="text-red">We could not find that request.</p>;
-  if (!t.data) return <p className="text-mute">Loading…</p>;
+  if (!t.data) return <Loading />;
   const k = t.data;
   const step = stepOf(k.status);
   const live = !["closed", "cancelled"].includes(k.status);

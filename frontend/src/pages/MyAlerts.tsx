@@ -4,6 +4,7 @@ import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type Prefs = { email_enabled: boolean; events: string[]; email_configured: boolean };
 
@@ -33,9 +34,9 @@ function Form({ p }: { p: Prefs }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="max-w-xl space-y-5">
       {!p.email_configured && <p role="status" className="flex items-start gap-2 rounded-xl bg-amber-tint px-4 py-2.5 text-sm text-amber"><TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />This server has no mail relay yet, so no emails go out. Your choices are saved for when an admin sets one up.</p>}
-      <label className="flex cursor-pointer items-start gap-2.5 text-sm"><input type="checkbox" className="mt-1" checked={on} onChange={(e) => setOn(e.target.checked)} /><span><span className="font-semibold">Email me about tickets</span><span className="block text-mute">Turn this off to stop all email from Provost.</span></span></label>
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm"><Checkbox className="mt-1" checked={on} onChange={(e) => setOn(e.target.checked)} /><span><span className="font-semibold">Email me about tickets</span><span className="block text-mute">Turn this off to stop all email from Provost.</span></span></label>
       <fieldset disabled={!on} className="space-y-2.5 disabled:opacity-50"><legend className="mb-2 text-sm font-semibold">Email me when</legend>
-        {CHOICES.map(([k, label]) => <label key={k} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm"><input type="checkbox" checked={ev.includes(k)} onChange={(e) => toggle(k, e.target.checked)} />{label}</label>)}
+        {CHOICES.map(([k, label]) => <label key={k} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm"><Checkbox checked={ev.includes(k)} onChange={(e) => toggle(k, e.target.checked)} />{label}</label>)}
       </fieldset>
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
       <Button type="submit" variant="primary" disabled={save.isPending || !dirty}>Save</Button>

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, token } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { Loading } from "@/components/ui/page";
 
 // OAuth 2.1 consent screen that MCP clients are sent to. Must stay at /oauth/consent.
 export default function Consent() {
@@ -22,7 +23,7 @@ export default function Consent() {
     queryFn: async () => { const r = await fetch("/oauth/clients/" + encodeURIComponent(p.client_id)); return r.ok ? r.json() : null; },
     enabled: !!token.get(),
   });
-  if (loading || client.isPending || !me) return <p className="p-6 text-mute">Loading…</p>;
+  if (loading || client.isPending || !me) return <Loading className="p-6" />;
   if (!client.data || !client.data.redirect_uris.includes(p.redirect_uri)) {
     return <main className="mx-auto max-w-md px-6 py-12"><h1 className="mb-2 text-2xl font-semibold">Invalid request</h1><p className="text-red">This application or its redirect address is not registered.</p></main>;
   }
