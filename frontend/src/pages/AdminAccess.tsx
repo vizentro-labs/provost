@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { PageHeader, EmptyState } from "@/components/ui/page";
 import { Table, Th, Td } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
+import { List } from "@/components/ui/list";
 
 type User = { id: string; email: string; name: string; kind: string; role: string; custom_role_id: string | null; active: boolean };
 type Team = { id: string; name: string; member_count: number };
@@ -48,7 +49,7 @@ export function TeamsPage() {
         <Button type="submit" variant="primary" disabled={!name.trim() || add.isPending}><Plus size={15} aria-hidden />Create</Button>
       </form>
       {add.isError && <p className="mb-3 text-sm text-red">{msg(add.error)}</p>}
-      <ul className="divide-y divide-line rounded-xl border border-line">
+      <List>
         {teams.data?.data.map((t) => (
           <li key={t.id}>
             <button onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id} className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left hover:bg-paper">
@@ -57,7 +58,7 @@ export function TeamsPage() {
             {open === t.id && <Members team={t} people={users.data?.data ?? []} onDelete={() => { if (confirm(`Delete the team “${t.name}”? Its tickets stay, but lose their team.`)) del.mutate(t); }} />}
           </li>
         ))}
-      </ul>
+      </List>
     </div>
   );
 }
@@ -100,6 +101,7 @@ export function PeoplePage() {
   const users = useUsers();
   const roles = useRoles();
   const [adding, setAdding] = useState(false);
+  const [leaving, setLeaving] = useState<User | null>(null);
   const patch = useMutation({
     mutationFn: ({ id, body }: { id: string; body: object }) => api(`/api/v1/users/${id}`, { method: "PATCH", body }),
     onSuccess: () => { toast("Saved"); qc.invalidateQueries({ queryKey: ["users"] }); },
@@ -126,11 +128,20 @@ export function PeoplePage() {
                     {roles.data?.data.map((r) => <option key={r.id} value={`custom:${r.id}`}>{r.name} (custom)</option>)}
                   </Select>
                 </Td>
-                <Td><label className="flex cursor-pointer items-center gap-2"><Checkbox checked={u.active} onChange={(e) => patch.mutate({ id: u.id, body: { active: e.target.checked } })} />{u.active ? "Active" : "Deactivated"}</label></Td>
+                <Td><label className="flex cursor-pointer items-center gap-2"><Checkbox checked={u.active} onChange={(e) => (e.target.checked ? patch.mutate({ id: u.id, body: { active: true } }) : setLeaving(u))} />{u.active ? "Active" : "Deactivated"}</label></Td>
               </tr>
             ))}
           </tbody>
         </Table>
+      <Dialog open={!!leaving} onOpenChange={(o) => !o && setLeaving(null)}>
+        <DialogContent title={`Deactivate ${leaving?.name || leaving?.email}?`}>
+          <p className="text-mute">They can no longer sign in. You can activate them again here.</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setLeaving(null)}>Keep active</Button>
+            <Button variant="danger" onClick={() => { patch.mutate({ id: leaving!.id, body: { active: false } }); setLeaving(null); }}>Deactivate</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {adding && <AddPerson onClose={() => setAdding(false)} onDone={(n) => { setAdding(false); toast(`Added ${n}`); qc.invalidateQueries({ queryKey: ["users"] }); }} />}
     </div>
   );

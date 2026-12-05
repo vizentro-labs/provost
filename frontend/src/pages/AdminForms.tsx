@@ -15,7 +15,7 @@ import { FormPreview } from "@/components/FormPreview";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { EmptyState, Loading } from "@/components/ui/page";
+import { PageHeader, EmptyState, Loading } from "@/components/ui/page";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const formUrl = (slug: string) => `${location.origin}/portal/f/${slug}`;
@@ -48,7 +48,7 @@ export function FormsList() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <h1 className="mb-6 text-2xl font-semibold">Admin</h1>
+      <PageHeader title="Forms and routing" />
 
       <section className="mb-10 max-w-2xl">
         <h2 className="text-lg font-semibold">Default service desk</h2>

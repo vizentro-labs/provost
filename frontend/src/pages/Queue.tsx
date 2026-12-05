@@ -141,6 +141,8 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
     </button>
   );
   const compact = !!number;
+  const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 767px)").matches);
+  useEffect(() => { const m = matchMedia("(max-width: 767px)"), on = () => setNarrow(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
   const empty = list.isSuccess && rows.length === 0;
 
   return (
@@ -202,7 +204,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
             </div>
           )}
 
-          {rows.length > 0 && compact && (
+          {rows.length > 0 && (compact || narrow) && (
             <ul>
               {rows.map((t) => (
                 <li key={t.id} className="group relative">
@@ -223,7 +225,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
             </ul>
           )}
 
-          {rows.length > 0 && !compact && (
+          {rows.length > 0 && !compact && !narrow && (
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead className="sticky top-0 z-10 bg-white text-xs font-semibold uppercase tracking-wide text-mute"><tr>
                 <th className="w-12 border-b border-line py-2 pl-5 pr-3"><Checkbox aria-label="Select all loaded tickets" checked={allOn} onChange={toggleAll} className="h-4 w-4 cursor-pointer" /></th>
@@ -237,7 +239,7 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
                     <td className="py-2.5 pl-5 pr-3" onClick={(e) => e.stopPropagation()}><Checkbox aria-label={`Select ${t.number}`} checked={picked.has(t.number)} onChange={() => toggle(t.number)} className="h-4 w-4 cursor-pointer" /></td>
                     <td className="py-2.5"><KindTile kind={t.kind} className="h-6 w-6" /></td>
                     {columns.map((c) => (
-                      <td key={c} className={cn("px-3 py-2.5", c === "title" ? "max-w-[26rem]" : "whitespace-nowrap")}>
+                      <td key={c} className={cn("px-3 py-2.5", c === "title" ? "max-w-[20rem]" : "whitespace-nowrap")}>
                         {c === "number" ? <button onClick={(e) => { e.stopPropagation(); open(t); }} className="cursor-pointer font-medium text-blue hover:underline">{t.number}</button> : <Cell col={c} t={t} />}
                       </td>
                     ))}

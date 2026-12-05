@@ -14,6 +14,7 @@ import { when } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { PageHeader, EmptyState } from "@/components/ui/page";
 import { Checkbox } from "@/components/ui/checkbox";
+import { List } from "@/components/ui/list";
 
 type Cond = { field: string; op: string; value: string };
 type Act = { type: string; value: string };
@@ -166,7 +167,7 @@ export default function AdminAutomation() {
       {rules.isError && <p role="alert" className="text-sm text-red">{rules.error.message}</p>}
       {rules.data?.data.length === 0 && <EmptyState action={<Button onClick={() => setEditing(blank)}>New rule</Button>}>No rules yet. Create one to stop sorting tickets by hand.</EmptyState>}
       {!!rules.data?.data.length && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {rules.data.data.map((r) => (
             <li key={r.id} className="flex items-center gap-3 px-4 py-3">
               <button onClick={() => setEditing(r)} className="min-w-0 flex-1 cursor-pointer text-left">
@@ -177,7 +178,7 @@ export default function AdminAutomation() {
               <Button variant="ghost" size="icon" aria-label={`Delete ${r.name}`} onClick={() => setDeleting(r)}><Trash2 size={15} aria-hidden /></Button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
 
       <h2 className="mb-3 mt-10 text-lg font-semibold">Recent activity</h2>

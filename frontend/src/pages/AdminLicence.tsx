@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CircleSlash, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/ui/page";
+import { List } from "@/components/ui/list";
 
 type Status = { enforced: boolean; valid: boolean; customer?: string; features: string[]; expires_at?: string; in_grace: boolean; expired: boolean; message: string };
 
@@ -29,7 +30,7 @@ export default function AdminLicence() {
           {s.expires_at && <p className="mb-1 text-sm text-mute">{s.expired ? "Expired" : "Expires"} {new Date(s.expires_at).toLocaleDateString()}</p>}
           {s.message && s.enforced && <p className="mb-1 text-sm text-mute">{s.message}</p>}
           <h2 className="mb-2 mt-8 text-sm font-semibold text-mute">Paid features</h2>
-          <ul className="max-w-2xl divide-y divide-line rounded-xl border border-line">
+          <List className="max-w-2xl">
             {PAID.map((f) => {
               const on = s.features.includes(f.id);
               return (
@@ -39,7 +40,7 @@ export default function AdminLicence() {
                 </li>
               );
             })}
-          </ul>
+          </List>
           {s.enforced && (
             <>
               <h2 className="mb-2 mt-8 text-sm font-semibold text-mute">Install or renew a key</h2>

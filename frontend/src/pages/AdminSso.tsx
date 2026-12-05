@@ -10,6 +10,7 @@ import { useToast } from "@/components/Toast";
 import { api, type ApiError } from "@/lib/api";
 import { PageHeader, EmptyState } from "@/components/ui/page";
 import { Checkbox } from "@/components/ui/checkbox";
+import { List } from "@/components/ui/list";
 
 type Provider = { id: string; name: string; type: string; issuer: string; client_id: string; allowed_domains: string[]; auto_provision: boolean; default_role: string; active: boolean };
 type List = { data: Provider[]; callback_url: string; saml_metadata_url_template: string };
@@ -88,9 +89,9 @@ export default function AdminSso() {
         <Button variant="primary" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />Add provider</Button>
       </PageHeader>
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
-      {q.isSuccess && list.length === 0 && <EmptyState action={<Button onClick={() => setEdit("new")}>Add provider</Button>}>No provider yet. People sign in with a password.</EmptyState>}
+      {q.isSuccess && list.length === 0 && <EmptyState action={<Button onClick={() => setEdit("new")}>Add provider</Button>}>No provider yet. Until you add one, people sign in with an access token.</EmptyState>}
       {list.length > 0 && (
-        <ul className="max-w-2xl divide-y divide-line rounded-xl border border-line">
+        <List className="max-w-2xl">
           {list.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.name}</p><p className="truncate text-sm text-mute">{TYPES[p.type] ?? p.type}{p.allowed_domains.length ? ` · ${p.allowed_domains.join(", ")}` : ""}</p></div>
@@ -99,7 +100,7 @@ export default function AdminSso() {
               <Button size="sm" variant="danger" onClick={() => setDel(p)} aria-label={`Remove ${p.name}`}><Trash2 size={14} aria-hidden /></Button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && q.data && <DialogContent title={edit === "new" ? "Add a sign-in provider" : "Edit sign-in provider"}><Editor p={edit === "new" ? null : edit} callback={q.data.callback_url} saml={q.data.saml_metadata_url_template} onClose={() => setEdit(null)} /></DialogContent>}

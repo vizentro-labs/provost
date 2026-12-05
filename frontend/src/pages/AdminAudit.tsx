@@ -12,6 +12,15 @@ import { Table, Th, Td } from "@/components/ui/table";
 type Row = { id: string; actor_id: string | null; token_id: string | null; action: string; entity_type: string; entity_id: string | null; ip: string | null; data: Record<string, unknown>; created_at: string };
 type Page = { data: Row[]; next_cursor?: string };
 
+const ID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+/** "title: Printer offline · priority: 2" from an entry's data, leaving out internal ids. */
+function summary(v: unknown, key = ""): string[] {
+  if (v === null || v === undefined || v === "" || (typeof v === "string" && ID.test(v))) return [];
+  if (Array.isArray(v)) return v.every((x) => typeof x !== "object") ? summary(v.join(", "), key) : v.flatMap((x) => summary(x, key));
+  if (typeof v === "object") return Object.entries(v).flatMap(([k, x]) => summary(x, k === "change" || k === "changes" ? key : k === "from" || k === "to" ? `${key} ${k}` : k));
+  return [key ? `${key.replace(/_/g, " ").trim()}: ${v}` : String(v)];
+}
+
 /** Admin: who changed what. Export is a paid feature; viewing is free. */
 export default function AdminAudit() {
   const [action, setAction] = useState("");
@@ -48,7 +57,7 @@ export default function AdminAudit() {
                 <tr key={r.id}>
                   <Td className="whitespace-nowrap tabular-nums">{when(r.created_at)}</Td>
                   <Td className="font-medium">{r.action}</Td>
-                  <Td className="max-w-md"><span className="block truncate text-mute" title={JSON.stringify(r.data)}>{r.entity_type}{Object.keys(r.data ?? {}).length ? ` · ${JSON.stringify(r.data)}` : ""}</span></Td>
+                  <Td className="max-w-md"><span className="block truncate text-mute" title={JSON.stringify(r.data)}>{[r.entity_type, ...summary(r.data)].join(" · ")}</span></Td>
                   <Td className="whitespace-nowrap text-mute">{r.token_id ? "API token" : r.actor_id ? "Signed-in user" : "System"}{r.ip ? ` · ${r.ip}` : ""}</Td>
                 </tr>
               ))}

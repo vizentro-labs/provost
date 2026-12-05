@@ -7,6 +7,7 @@ import { QuestionDialog, useAllForms, useQuestions } from "@/components/Question
 import { typeName } from "@/lib/formBlocks";
 import type { FieldDef } from "@/lib/api";
 import { PageHeader, EmptyState } from "@/components/ui/page";
+import { List } from "@/components/ui/list";
 
 /** Every question forms can use, so teams share one definition instead of making their own copies. */
 export default function AdminQuestions() {
@@ -26,7 +27,7 @@ export default function AdminQuestions() {
       {questions.isError && <p role="alert" className="text-red">{questions.error.message}</p>}
       {questions.data && list.length === 0 && <EmptyState action={!find && <Button onClick={() => setEditing("new")}>New question</Button>}>{find ? "Nothing matches." : "No questions yet. Create one here, or add one while building a form."}</EmptyState>}
       {list.length > 0 && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {list.map((q) => {
             const used = usedBy(q.key);
             return (
@@ -43,7 +44,7 @@ export default function AdminQuestions() {
               </li>
             );
           })}
-        </ul>
+        </List>
       )}
       {editing && <QuestionDialog question={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>

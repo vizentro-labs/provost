@@ -8,6 +8,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useToast } from "@/components/Toast";
 import { ago } from "@/lib/utils";
 import { draftHref, useDrafts, type Draft } from "@/lib/drafts";
+import { List } from "@/components/ui/list";
 
 const label = (d: Draft) => (d.form === "incident" ? "Incident" : d.form === "request" ? "Request" : d.form === "staff" ? "For someone" : "Form");
 
@@ -23,14 +24,14 @@ export function DraftList({ staff, exclude }: { staff?: boolean; exclude?: strin
   return (
     <section className="mb-6" aria-labelledby="drafts-h">
       <h2 id="drafts-h" className="mb-1 text-sm font-semibold text-mute">Drafts</h2>
-      <ul className="divide-y divide-line rounded-xl border border-line bg-white">
+      <List className="bg-white">
         {rows.map((d) => (
           <li key={d.id} className="flex items-center gap-3 px-4 py-2.5">
             <Link to={draftHref(d)} className="min-w-0 flex-1"><span className="block truncate font-semibold">{d.title || "Untitled draft"}</span><span className="text-sm text-mute">{label(d)} · saved {ago(d.updated_at)}</span></Link>
             <button type="button" onClick={() => { del.reset(); setAsking(d); }} aria-label={`Delete draft ${d.title || "Untitled"}`} className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-mute hover:bg-paper hover:text-red"><Trash2 size={15} aria-hidden /></button>
           </li>
         ))}
-      </ul>
+      </List>
       <Dialog open={!!asking} onOpenChange={(o) => !o && setAsking(null)}>
         <DialogContent title="Delete this draft?">
           <p className="text-mute">“{asking?.title || "Untitled draft"}” will be deleted. This cannot be undone.</p>

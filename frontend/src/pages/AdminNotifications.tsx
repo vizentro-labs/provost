@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { when } from "@/lib/utils";
 import { PageHeader, EmptyState } from "@/components/ui/page";
 import { Checkbox } from "@/components/ui/checkbox";
+import { List } from "@/components/ui/list";
 
 type Channel = { id: string; name: string; type: string; url_host: string; events: string[]; active: boolean };
 type Hook = { id: string; url: string; events: string[]; active: boolean; created_at: string };
@@ -151,7 +152,7 @@ export default function AdminNotifications() {
       {channels.isError && <p role="alert" className="text-sm text-red">{channels.error.message}</p>}
       {channels.data?.data.length === 0 && <EmptyState action={<Button onClick={() => setAddingChannel(true)}>Add channel</Button>}>No channels yet. Add one so your team hears about new and overdue tickets where it already works.</EmptyState>}
       {!!channels.data?.data.length && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {channels.data.data.map((c) => {
             const r = results[c.id];
             return (
@@ -168,7 +169,7 @@ export default function AdminNotifications() {
               </li>
             );
           })}
-        </ul>
+        </List>
       )}
 
       <div className="mb-2 mt-10 flex flex-wrap items-center gap-3">
@@ -178,7 +179,7 @@ export default function AdminNotifications() {
       <p className="mb-4 max-w-2xl text-sm text-mute">For tools Provost has no channel for, it can post every event as signed JSON to an address you choose. Each webhook has a secret so the receiver can check the message really came from here.</p>
       {hooks.data?.data.length === 0 && <EmptyState>None yet.</EmptyState>}
       {!!hooks.data?.data.length && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {hooks.data.data.map((h) => (
             <li key={h.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -189,7 +190,7 @@ export default function AdminNotifications() {
               <Button variant="ghost" size="icon" aria-label={`Delete webhook ${h.url}`} onClick={() => setDeleting({ kind: "hook", id: h.id, name: h.url })}><Trash2 size={15} aria-hidden /></Button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
 
       <Dialog open={addingChannel} onOpenChange={setAddingChannel}>

@@ -10,6 +10,7 @@ import { selectCls } from "@/components/QueryBuilder";
 import { useToast } from "@/components/Toast";
 import { api, qs, type Page, type Ticket } from "@/lib/api";
 import { Select } from "@/components/ui/select";
+import { List } from "@/components/ui/list";
 
 type LinkRow = { linked_id: string; number: string; title: string; status: string; type: string; direction: "out" | "in" };
 const LABELS: Record<string, [string, string]> = {
@@ -74,7 +75,7 @@ export function RelatedTickets({ number, status, onChanged }: { number: string; 
           <TicketPicker exclude={number} autoFocus onPick={(t) => add.mutate(t)} />
         </div>
       )}
-      <ul className="divide-y divide-line rounded-xl border border-line">
+      <List>
         {rows.length === 0 && <li className="px-4 py-3 text-mute">Nothing linked yet.</li>}
         {rows.map((l) => (
           <li key={`${l.direction}${l.type}${l.linked_id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm">
@@ -85,7 +86,7 @@ export function RelatedTickets({ number, status, onChanged }: { number: string; 
             <button onClick={() => remove.mutate(l)} aria-label={`Unlink ${l.number}`} className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded text-mute hover:bg-red-tint hover:text-red"><X size={14} aria-hidden /></button>
           </li>
         ))}
-      </ul>
+      </List>
       {merging && (
         <Dialog open onOpenChange={(o) => !o && setMerging(null)}>
           <DialogContent title={`Merge ${number} into another ticket`}>

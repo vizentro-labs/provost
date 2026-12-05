@@ -11,6 +11,7 @@ import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import { PageHeader, EmptyState } from "@/components/ui/page";
 import { Checkbox } from "@/components/ui/checkbox";
+import { List } from "@/components/ui/list";
 
 type Policy = {
   id?: string; name: string; kinds: string[]; priorities: number[]; response_minutes: number | null; resolution_minutes: number | null;
@@ -187,7 +188,7 @@ export default function AdminSla() {
       {policies.isError && <p role="alert" className="text-sm text-red">{policies.error.message}</p>}
       {policies.data?.data.length === 0 && <EmptyState action={<Button onClick={() => setEditing(blank)}>New target</Button>}>No targets yet, so tickets have no deadline. Create one to start the clock.</EmptyState>}
       {!!policies.data?.data.length && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {policies.data.data.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3">
               <button onClick={() => setEditing(p)} className="min-w-0 flex-1 cursor-pointer text-left">
@@ -200,7 +201,7 @@ export default function AdminSla() {
               <Button variant="ghost" size="icon" aria-label={`Delete ${p.name}`} onClick={() => setDeleting({ kind: "policy", id: p.id!, name: p.name })}><Trash2 size={15} aria-hidden /></Button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
 
       <div className="mb-2 mt-10 flex flex-wrap items-center gap-3">
@@ -210,7 +211,7 @@ export default function AdminSla() {
       <p className="mb-4 max-w-2xl text-sm text-mute">A target can count only these hours, so a ticket raised on Friday evening is not late on Saturday. Without hours, a target counts around the clock.</p>
       {calendars.data?.data.length === 0 && <EmptyState>None yet. Targets count around the clock.</EmptyState>}
       {!!cals.length && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <List>
           {cals.map((c) => (
             <li key={c.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -220,7 +221,7 @@ export default function AdminSla() {
               <Button variant="ghost" size="icon" aria-label={`Delete ${c.name}`} onClick={() => setDeleting({ kind: "calendar", id: c.id, name: c.name })}><Trash2 size={15} aria-hidden /></Button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>

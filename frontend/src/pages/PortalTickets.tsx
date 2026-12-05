@@ -12,6 +12,7 @@ import { Status } from "@/components/ui/badge";
 import { DraftList } from "@/components/DraftList";
 import { AttachButton, CommentFiles, DraftChips, fmtSize, useDraftFiles } from "@/components/Files";
 import { Loading } from "@/components/ui/page";
+import { List } from "@/components/ui/list";
 
 export function MyRequests() {
   const [open, setOpen] = useState(true);
@@ -141,7 +142,7 @@ export function MyRequest() {
       )}
 
       <h2 className="mb-2 mt-8 text-lg font-semibold">Files</h2>
-      <ul className="divide-y divide-line rounded-xl border border-line">
+      <List>
         {files.data?.data.length === 0 && <li className="px-4 py-3 text-mute">No files yet. Screenshots and documents help us solve things faster.</li>}
         {files.data?.data.map((f) => (
           <li key={f.id} className="flex items-center gap-3 px-4 py-2.5">
@@ -151,7 +152,7 @@ export function MyRequest() {
             {f.uploader_id === me?.user?.id && live && <button onClick={() => remove.mutate(f.id)} aria-label={`Remove ${f.filename}`} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-mute hover:bg-red-tint hover:text-red"><Trash2 size={15} aria-hidden /></button>}
           </li>
         ))}
-      </ul>
+      </List>
       {live && <>
         <input ref={pick} type="file" multiple hidden aria-label="Choose files" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; if (l.length) upload.mutate(l); }} />
         <Button className="mt-3" onClick={() => pick.current?.click()} disabled={upload.isPending}><Paperclip size={15} aria-hidden />{upload.isPending ? "Uploading…" : "Add a file"}</Button>
