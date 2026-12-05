@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not report security problems here. Email support@vizentro.com instead.
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version or commit
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: How you run Provost
+      placeholder: Docker Compose, Helm, binary, hosted
+  - type: textarea
+    attributes:
+      label: Logs
+      description: Remove tokens, keys and personal data first.
+      render: shell
