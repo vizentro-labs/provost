@@ -17,7 +17,7 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 | Admin sections: workspace settings, audit log (viewing), performance monitoring, licence status, connections, plugins page | |
 
 How it is enforced
-- **Hosted service:** plan tiers decide who gets the paid features; no key needed.
+- **Hosted service (not running yet):** plan tiers decide who gets the paid features; no key needed.
 - **Self-install:** a signed licence key (`PROVOST_LICENCE`), checked offline. Official builds embed the vendor
   key; a plain source build has no key and runs everything unrestricted (the licence terms, not the code,
   forbid production use of the `ee_*` files without a key).

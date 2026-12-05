@@ -1,7 +1,7 @@
 # Provost console (frontend)
 
 React 19 + TypeScript + Vite, Tailwind v4, Radix primitives, TanStack Query, react-router.
-Design direction: white workspace, deep navy structure (sidebar and each ticket header), colour only for urgency and state and always with an icon. Bricolage Grotesque for headings, Figtree for text, lucide icons. Tokens live in `src/index.css`.
+Design direction: white workspace, deep navy structure (sidebar and each ticket header), colour only for urgency and state and always with an icon. IBM Plex Sans for headings and text, lucide icons. Tokens live in `src/index.css`.
 
 ```
 npm install

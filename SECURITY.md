@@ -15,7 +15,7 @@ We will not take legal action against research that follows these rules.
 
 ## Scope
 
-In scope: this repository, the official container image, and the hosted service at its documented address.
+In scope: this repository, the official container image, and, once it launches, the hosted service at its documented address.
 Out of scope: social engineering, physical attacks, denial of service, findings that need a compromised
 admin account, and third-party services we connect to (your chat tool, your identity provider, your AI provider).
 
