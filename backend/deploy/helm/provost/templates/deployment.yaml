@@ -1,0 +1,94 @@
+{{- /* One pod template, rendered for each workload. */ -}}
+{{- define "provost.workload" -}}
+{{- $ctx := .ctx }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "provost.fullname" $ctx }}{{ if .suffix }}-{{ .suffix }}{{ end }}
+  labels: {{- include "provost.labels" $ctx | nindent 4 }}
+    app.kubernetes.io/component: {{ .component }}
+spec:
+  {{- if not (and (eq .component "api") $ctx.Values.api.autoscaling.enabled) }}
+  replicas: {{ .replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "provost.selector" $ctx | nindent 6 }}
+      app.kubernetes.io/component: {{ .component }}
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: {{- include "provost.selector" $ctx | nindent 8 }}
+        app.kubernetes.io/component: {{ .component }}
+        {{- with $ctx.Values.podLabels }}{{ toYaml . | nindent 8 }}{{ end }}
+      annotations:
+        checksum/config: {{ include (print $ctx.Template.BasePath "/configmap-secret.yaml") $ctx | sha256sum }}
+        {{- if eq .component "api" }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+        {{- end }}
+        {{- with $ctx.Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{ end }}
+    spec:
+      serviceAccountName: {{ include "provost.serviceAccount" $ctx }}
+      {{- with $ctx.Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: provost
+          image: {{ include "provost.image" $ctx }}
+          imagePullPolicy: {{ $ctx.Values.image.pullPolicy }}
+          args: ["serve"]
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            {{- include "provost.env" (dict "ctx" $ctx "role" .role) | nindent 12 }}
+            {{- with $ctx.Values.extraEnv }}{{ toYaml . | nindent 12 }}{{ end }}
+          envFrom:
+            - configMapRef: { name: {{ include "provost.fullname" $ctx }} }
+            {{- $has := false }}{{- range $k, $v := $ctx.Values.secrets }}{{ if $v }}{{ $has = true }}{{ end }}{{ end }}
+            {{- if or $ctx.Values.existingSecret $has }}
+            - secretRef: { name: {{ include "provost.appSecretName" $ctx }} }
+            {{- end }}
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          resources: {{- toYaml .resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      {{- with $ctx.Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $ctx.Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $ctx.Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $ctx.Values.topologySpreadConstraints }}
+      topologySpreadConstraints: {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end -}}
+{{- if eq .Values.topology "split" }}
+{{ include "provost.workload" (dict "ctx" . "component" "api" "suffix" "api" "role" "api" "replicas" .Values.api.replicas "resources" .Values.api.resources) }}
+---
+{{ include "provost.workload" (dict "ctx" . "component" "worker" "suffix" "worker" "role" "worker" "replicas" .Values.worker.replicas "resources" .Values.worker.resources) }}
+{{- else }}
+{{ include "provost.workload" (dict "ctx" . "component" "api" "suffix" "" "role" "all" "replicas" .Values.api.replicas "resources" .Values.api.resources) }}
+{{- end }}

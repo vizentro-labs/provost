@@ -1,0 +1,44 @@
+# Example overrides for a production-style install. Copy, edit, and pass with -f.
+#   helm install provost backend/deploy/helm/provost -n provost --create-namespace -f my-values.yaml
+#
+# Create the two Secrets first (never commit real values):
+#   kubectl -n provost create secret generic provost-db  --from-literal=PROVOST_DATABASE_URL='postgres://provost:...@pg.internal:5432/provost?sslmode=require'
+#   kubectl -n provost create secret generic provost-app --from-literal=PROVOST_SECRET_KEY="$(openssl rand -base64 32)" \
+#       --from-literal=PROVOST_SMTP_PASSWORD='...'
+
+image:
+  repository: registry.example.com/provost
+  tag: "1.0.0"
+
+topology: split
+api:
+  replicas: 3
+  autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 12 }
+worker:
+  replicas: 2
+
+database:
+  existingSecret: provost-db
+existingSecret: provost-app
+
+migrations:
+  mode: hook          # allowed because the database and its Secret already exist
+
+ingress:
+  enabled: true
+  className: nginx
+  host: provost.example.com
+  tls: { enabled: true, secretName: provost-tls }
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 12m   # attachments and imports
+
+config:
+  PUBLIC_URL: https://provost.example.com
+  TRUST_PROXY: "true"          # exactly one trusted proxy: the ingress controller
+  AUDIT_RETENTION_DAYS: "365"
+  SMTP_HOST: smtp.example.com
+  SMTP_PORT: "587"
+  SMTP_FROM: provost@example.com
+  SMTP_SECURITY: starttls
+  SMTP_USERNAME: provost
+  INBOUND_ADDRESS: support@example.com

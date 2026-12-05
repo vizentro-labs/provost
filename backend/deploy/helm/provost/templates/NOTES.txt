@@ -1,0 +1,21 @@
+Provost is installing.
+
+{{- if .Values.bootstrap.enabled }}
+1. The first admin ({{ .Values.bootstrap.email }}) is created by the bootstrap Job.{{ if .Values.bootstrap.tokenSecret }} Its token is the one in Secret {{ .Values.bootstrap.tokenSecret }}.{{ else }} Read its token once with: kubectl logs job/{{ include "provost.fullname" . }}-bootstrap{{ end }}
+{{- else }}
+1. Create the first workspace and admin (once), and keep the printed token:
+   kubectl exec -it deploy/{{ include "provost.fullname" . }}{{ if eq .Values.topology "split" }}-api{{ end }} -- /provost bootstrap --email you@example.com
+{{- end }}
+{{- if .Values.ingress.enabled }}
+2. Open https://{{ .Values.ingress.host }}/
+{{- else }}
+2. kubectl port-forward svc/{{ include "provost.fullname" . }} 8080:{{ .Values.service.port }}   then open http://localhost:8080/
+{{- end }}
+{{- if not .Values.config.PUBLIC_URL }}
+
+WARNING: config.PUBLIC_URL is not set. SSO, OAuth for MCP clients and email links need it.
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+
+WARNING: the bundled PostgreSQL has no backups and no high availability. Evaluation only.
+{{- end }}

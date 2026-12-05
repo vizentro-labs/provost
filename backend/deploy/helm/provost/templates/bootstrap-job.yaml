@@ -1,0 +1,46 @@
+{{- if .Values.bootstrap.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "provost.fullname" . }}-bootstrap
+  labels: {{- include "provost.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "5"
+    # Keep a successful Job when it printed the token, so its logs can still be read.
+    helm.sh/hook-delete-policy: {{ if .Values.bootstrap.tokenSecret }}before-hook-creation,hook-succeeded{{ else }}before-hook-creation{{ end }}
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels: {{- include "provost.selector" . | nindent 8 }}
+        app.kubernetes.io/component: bootstrap
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ include "provost.serviceAccount" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: { runAsNonRoot: true, runAsUser: 65532, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: bootstrap
+          image: {{ include "provost.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - bootstrap
+            - --if-empty
+            - --email={{ required "bootstrap.email is required when bootstrap.enabled" .Values.bootstrap.email }}
+            - --workspace={{ .Values.bootstrap.workspace }}
+            - --workspace-name={{ .Values.bootstrap.workspaceName }}
+            {{- if .Values.bootstrap.tokenSecret }}
+            - --token-env=PROVOST_BOOTSTRAP_TOKEN
+            {{- end }}
+          env:
+            - name: PROVOST_DATABASE_URL
+              valueFrom: { secretKeyRef: { name: {{ include "provost.dbSecretName" . }}, key: {{ include "provost.dbSecretKey" . }} } }
+            {{- if .Values.bootstrap.tokenSecret }}
+            - name: PROVOST_BOOTSTRAP_TOKEN
+              valueFrom: { secretKeyRef: { name: {{ .Values.bootstrap.tokenSecret }}, key: PROVOST_BOOTSTRAP_TOKEN } }
+            {{- end }}
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+{{- end }}

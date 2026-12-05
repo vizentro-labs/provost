@@ -1,0 +1,93 @@
+name: backend-ci
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "ee/**", ".github/workflows/backend-ci.yml"]
+  pull_request:
+    paths: ["backend/**", "ee/**", ".github/workflows/backend-ci.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: provost
+          POSTGRES_PASSWORD: provost
+          POSTGRES_DB: provost_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U provost" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PROVOST_TEST_DATABASE_URL: postgres://provost:provost@localhost:5432/provost_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+      - name: enterprise file headers
+        working-directory: .
+        run: ./ee/check-headers.sh
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go build ./...
+      - run: go vet ./...
+      - name: OpenAPI spec is valid
+        run: |
+          pip install --quiet openapi-spec-validator pyyaml
+          python -c "import yaml; from openapi_spec_validator import validate; validate(yaml.safe_load(open('internal/api/openapi.yaml')))"
+      - name: tests (race detector)
+        run: go test -race -count=1 ./...
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: lint and render
+        run: |
+          c=deploy/helm/provost
+          helm lint $c --set database.url=postgres://x
+          helm template r $c --set database.url=postgres://x > /dev/null
+          helm template r $c --set database.url=postgres://x --set topology=split --set ingress.enabled=true --set api.autoscaling.enabled=true > /dev/null
+          helm template r $c --set postgresql.enabled=true --set postgresql.password=pw > /dev/null
+          helm template r $c -f $c/values-production.example.yaml > /dev/null
+
+  vulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker build
+        run: docker build -t provost:ci .

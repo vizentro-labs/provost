@@ -1,0 +1,39 @@
+name: licence-scan
+on:
+  pull_request:
+    paths: ["backend/go.mod", "backend/go.sum", "frontend/package.json", "frontend/package-lock.json", ".github/workflows/licence-scan.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+      - name: Go dependency licences
+        working-directory: backend
+        # Our own packages are ignored (AGPL plus ee/, see /LICENSE). Fails on any other licence outside this allow-list. Review any new one by hand before adding it.
+        run: |
+          go install github.com/google/go-licenses@latest
+          go-licenses check ./... --ignore github.com/vizentro-labs/provost --allowed_licenses=Apache-2.0,BSD-2-Clause,BSD-3-Clause,MIT,ISC,MPL-2.0
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Front-end dependency licences
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npx --yes license-checker-rseidelsohn --production --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;MPL-2.0;OFL-1.1;CC0-1.0;BlueOak-1.0.0;Python-2.0;CC-BY-4.0" --excludePrivatePackages

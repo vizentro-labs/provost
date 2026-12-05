@@ -1,0 +1,48 @@
+# Run Provost on your own machine:   docker compose up --build
+# Then open http://localhost:8080/ and sign in with the token below.
+#
+# This is for trying it out. Before anyone else uses it, change PROVOST_ADMIN_TOKEN (make a .env file next to this
+# one with PROVOST_ADMIN_TOKEN=pvt_ plus at least 43 random characters) and the database password.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: provost
+      POSTGRES_PASSWORD: provost
+      POSTGRES_DB: provost
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U provost -d provost"]
+      interval: 3s
+      retries: 20
+
+  # Runs once: creates the workspace, the "Service Desk" team and an admin whose token you choose. Safe to re-run.
+  setup:
+    build: ./backend
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PROVOST_DATABASE_URL: postgres://provost:provost@db:5432/provost?sslmode=disable
+      PROVOST_BOOTSTRAP_EMAIL: ${PROVOST_ADMIN_EMAIL:-admin@example.com}
+      PROVOST_ADMIN_TOKEN: ${PROVOST_ADMIN_TOKEN:-pvt_localdevonlyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX}
+    command: ["bootstrap", "--if-empty", "--workspace-name=Provost", "--name=Admin", "--token-env=PROVOST_ADMIN_TOKEN"]
+    restart: "no"
+
+  provost:
+    build: ./backend
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    environment:
+      PROVOST_DATABASE_URL: postgres://provost:provost@db:5432/provost?sslmode=disable
+      PROVOST_ADDR: ":8080"
+      # Portal assistant with your own model key. Put these in a .env file next to this one (see .env.example).
+      PROVOST_AI_PROVIDER: ${PROVOST_AI_PROVIDER:-anthropic}
+      PROVOST_AI_API_KEY: ${PROVOST_AI_API_KEY:-}
+      PROVOST_AI_MODEL: ${PROVOST_AI_MODEL:-}
+      PROVOST_AI_BASE_URL: ${PROVOST_AI_BASE_URL:-}
+      # Email, SSO and the rest are optional; see backend/README.md for every setting.
+    ports: ["8080:8080"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

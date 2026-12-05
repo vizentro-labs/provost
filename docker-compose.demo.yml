@@ -1,0 +1,71 @@
+# A demo of Provost with a made-up company's data, as if it had been in use for a few months.
+#
+#   docker compose -f docker-compose.demo.yml up --build -d      then open http://localhost:8081
+#   docker compose -f docker-compose.demo.yml down -v            throws the demo away (run "up" again for fresh data)
+#
+# It has its own database and volume, so it never touches the one docker-compose.yml uses.
+# The sign-in tokens below are public, which is why the port is only open to this machine. Never reuse this file for
+# anything other people can reach.
+name: provost-demo
+
+x-database: &database
+  PROVOST_DATABASE_URL: postgres://provost:provost@db:5432/provost?sslmode=disable
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: provost
+      POSTGRES_PASSWORD: provost
+      POSTGRES_DB: provost
+    volumes: [demodata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U provost -d provost"]
+      interval: 3s
+      retries: 20
+
+  # Creates the workspace and its admin, Priya.
+  setup:
+    build: ./backend
+    image: provost-demo:local
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      <<: *database
+      PROVOST_ADMIN_TOKEN: pvt_demo-admin-local-only-000000000000000000000000
+    command: ["bootstrap", "--if-empty", "--workspace-name=Harborline Logistics", "--name=Priya Raman", "--email=priya.raman@harborline.example", "--token-env=PROVOST_ADMIN_TOKEN"]
+    restart: "no"
+
+  # Fills it. Does nothing on later starts.
+  seed:
+    image: provost-demo:local
+    pull_policy: never
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    environment:
+      <<: *database
+      DEMO_LEAD_TOKEN: pvt_demo-lead-local-only-0000000000000000000000000
+      DEMO_AGENT_TOKEN: pvt_demo-agent-local-only-000000000000000000000000
+      DEMO_USER_TOKEN: pvt_demo-user-local-only-0000000000000000000000000
+    command: ["seed-demo", "--if-empty", "--lead-token-env=DEMO_LEAD_TOKEN", "--agent-token-env=DEMO_AGENT_TOKEN", "--user-token-env=DEMO_USER_TOKEN"]
+    restart: "no"
+
+  provost:
+    image: provost-demo:local
+    pull_policy: never
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    environment:
+      <<: *database
+      PROVOST_ADDR: ":8080"
+      # Optional: the portal assistant with your own model key, from the same .env file as the main setup.
+      PROVOST_AI_PROVIDER: ${PROVOST_AI_PROVIDER:-anthropic}
+      PROVOST_AI_API_KEY: ${PROVOST_AI_API_KEY:-}
+      PROVOST_AI_MODEL: ${PROVOST_AI_MODEL:-}
+      PROVOST_AI_BASE_URL: ${PROVOST_AI_BASE_URL:-}
+    # 8081 so both stacks can run at once; PROVOST_DEMO_PORT=8080 takes the usual port when the other one is stopped.
+    ports: ["127.0.0.1:${PROVOST_DEMO_PORT:-8081}:8080"]
+    restart: unless-stopped
+
+volumes:
+  demodata:

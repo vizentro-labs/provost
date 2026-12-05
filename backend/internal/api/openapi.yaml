@@ -1,0 +1,522 @@
+openapi: 3.1.0
+info:
+  title: Provost API
+  version: 0.1.0
+  summary: Agent-first IT service management (incidents, requests, problems, changes, CMDB).
+  description: |
+    All endpoints (except health, metrics and this spec) require
+    `Authorization: Bearer pvt_...`. Mutating endpoints accept `Idempotency-Key`.
+    Tickets and CIs return an `ETag` (their version); send it back as `If-Match`
+    on PATCH / transition for optimistic concurrency (412 on mismatch).
+    Lists are keyset-paginated: pass `next_cursor` as `cursor`. Errors are
+    RFC 7807 `application/problem+json` with a stable `code`.
+servers:
+  - url: /
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    Cursor: { name: cursor, in: query, schema: { type: string, format: uuid } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    Ref:
+      name: ref
+      in: path
+      required: true
+      description: Ticket UUID or number such as `INC-000123`.
+      schema: { type: string }
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    IfMatch: { name: If-Match, in: header, schema: { type: string }, description: The ETag (version) last read. }
+    IdempotencyKey: { name: Idempotency-Key, in: header, schema: { type: string, maxLength: 255 } }
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, examples: [validation_failed, not_found, invalid_transition, version_mismatch, rate_limited] }
+        detail: { type: string }
+        request_id: { type: string }
+        errors: { type: object, additionalProperties: { type: string } }
+    Ticket:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [incident, request, problem, change] }
+        number: { type: string, examples: [INC-000123] }
+        status: { enum: [new, open, pending, resolved, closed, cancelled, known_error, scheduled, implementing, review] }
+        title: { type: string }
+        description: { type: string }
+        impact: { type: integer, minimum: 1, maximum: 3 }
+        urgency: { type: integer, minimum: 1, maximum: 3 }
+        priority: { type: integer, minimum: 1, maximum: 4, description: Derived from impact and urgency. }
+        requester_id: { type: string, format: uuid }
+        assignee_id: { type: [string, 'null'], format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
+        ci_id: { type: [string, 'null'], format: uuid }
+        parent_id: { type: [string, 'null'], format: uuid }
+        category: { type: [string, 'null'] }
+        labels: { type: array, items: { type: string } }
+        custom: { type: object }
+        resolution: { type: [string, 'null'] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        resolved_at: { type: [string, 'null'], format: date-time }
+        closed_at: { type: [string, 'null'], format: date-time }
+        transitions: { type: array, items: { type: string }, description: Statuses reachable next. }
+    CustomField:
+      type: object
+      required: [key, label, type]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$' }
+        label: { type: string }
+        description: { type: string }
+        type: { enum: [text, long_text, email, url, phone, time, number, boolean, date, select, multiselect, user, ci] }
+        options: { type: array, items: { type: string }, description: Required for select and multiselect. }
+        ci_class: { type: string, description: Restricts a ci field to one CMDB class. }
+        entity: { enum: [ticket, ci], default: ticket, description: 'Immutable. ci fields hold typed values on configuration items.' }
+        classes: { type: array, items: { type: string }, description: 'entity ci: limit to these CI classes (empty = all).' }
+        routes_team: { type: boolean, description: 'type ci on tickets: the referenced CI''s owner team becomes the ticket team when none is set.' }
+        required: { type: boolean, description: Required at creation. }
+        required_to_resolve: { type: boolean }
+        agent_only: { type: boolean }
+        kinds: { type: array, items: { enum: [incident, request, problem, change] }, description: Defaults to all. }
+        position: { type: integer }
+        active: { type: boolean }
+    TicketCreate:
+      type: object
+      required: [title]
+      properties:
+        kind: { enum: [incident, request, problem, change], default: incident }
+        title: { type: string, maxLength: 300 }
+        description: { type: string }
+        impact: { type: integer, default: 2 }
+        urgency: { type: integer, default: 2 }
+        requester_id: { type: string, format: uuid }
+        assignee_id: { type: string, format: uuid }
+        team_id: { type: string, format: uuid }
+        ci_id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid }
+        category: { type: string }
+        labels: { type: array, items: { type: string } }
+        template_id: { type: string, format: uuid, description: 'Pre-fill from a template; values you send win.' }
+        custom: { type: object, description: 'Values keyed by custom-field key; validated against /custom-fields. Unknown keys are rejected.' }
+    TicketPatch:
+      type: object
+      description: Any subset. Set `assignee_id`, `team_id`, `ci_id` or `category` to null to clear.
+      additionalProperties: false
+      properties:
+        title: { type: string }
+        description: { type: string }
+        impact: { type: integer }
+        urgency: { type: integer }
+        assignee_id: { type: [string, 'null'], format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
+        ci_id: { type: [string, 'null'], format: uuid }
+        category: { type: [string, 'null'] }
+        labels: { type: array, items: { type: string } }
+        custom: { type: object }
+    Transition:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string }
+        resolution: { type: string, description: Required when moving to `resolved`. }
+        comment: { type: string }
+    CI:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        class: { type: string, examples: [server, business_service, database] }
+        name: { type: string }
+        status: { enum: [planned, active, maintenance, retired] }
+        owner_team_id: { type: [string, 'null'], format: uuid }
+        attributes: { type: object }
+        version: { type: integer }
+paths:
+  /healthz: { get: { security: [], summary: Liveness, responses: { '200': { description: ok } } } }
+  /readyz: { get: { security: [], summary: Readiness (checks the database), responses: { '200': { description: ready }, '503': { $ref: '#/components/responses/Problem' } } } }
+  /metrics: { get: { security: [], summary: Prometheus metrics (restrict at your proxy), responses: { '200': { description: text exposition } } } }
+  /api/v1/me: { get: { summary: Current principal and effective scopes, responses: { '200': { description: ok } } } }
+  /api/v1/users:
+    get: { summary: "List users (scope users:read)", parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }, { name: role, in: query, schema: { type: string } }, { name: q, in: query, schema: { type: string } }], responses: { '200': { description: page } } }
+    post:
+      summary: Create a human, AI-agent or service user (admin)
+      requestBody: { content: { application/json: { schema: { type: object, required: [email, name], properties: { email: { type: string }, name: { type: string }, kind: { enum: [human, agent, service] }, role: { enum: [admin, agent, requester] } } } } } }
+      responses: { '201': { description: created } }
+  /api/v1/users/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Get user, responses: { '200': { description: ok } } }
+    patch: { summary: Update name / role / active (admin), responses: { '200': { description: ok } } }
+  /api/v1/tokens:
+    post:
+      summary: Create an API token. The plaintext is returned once. Scopes cannot exceed the caller's.
+      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, user_id: { type: string, format: uuid }, scopes: { type: array, items: { enum: [tickets:read, tickets:write, cmdb:read, cmdb:write, users:read, teams:read, sla:read, admin] } }, expires_in_days: { type: integer } } } } } }
+      responses: { '201': { description: created } }
+    get: { summary: "List own tokens (or another user's, as admin)", responses: { '200': { description: ok } } }
+  /api/v1/tokens/{id}:
+    delete: { summary: Revoke a token, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: revoked } } }
+  /api/v1/teams:
+    get: { summary: List teams, responses: { '200': { description: ok } } }
+    post: { summary: Create team (admin), responses: { '201': { description: created } } }
+  /api/v1/teams/{id}: { delete: { summary: Delete team (admin), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: deleted } } } }
+  /api/v1/teams/{id}/members: { get: { summary: List members, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } } }
+  /api/v1/teams/{id}/members/{user_id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }]
+    put: { summary: "Add a member (admin or a lead of that team). An admin may send lead true or false to appoint or remove a lead; leads can only add staff", requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { lead: { type: boolean } } } } } }, responses: { '204': { description: added }, '403': { description: not an admin or lead of this team } } }
+    delete: { summary: Remove a member (admin or a lead of that team), responses: { '204': { description: removed }, '403': { description: not an admin or lead of this team } } }
+  /api/v1/tickets:
+    post:
+      summary: Create a ticket
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/TicketCreate' } } } }
+      responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/Ticket' } } } }, '422': { $ref: '#/components/responses/Problem' } }
+    get:
+      summary: List / search tickets (newest first)
+      description: Filters combine with AND. `assignee_id` and `requester_id` accept `me`. `q` does full-text and substring search, or an exact number like INC-000123.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { name: kind, in: query, schema: { type: string }, description: Comma separated. }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: priority, in: query, schema: { type: string }, description: 'Comma separated 1-4.' }
+        - { name: assignee_id, in: query, schema: { type: string } }
+        - { name: requester_id, in: query, schema: { type: string } }
+        - { name: team_id, in: query, schema: { type: string } }
+        - { name: ci_id, in: query, schema: { type: string } }
+        - { name: open, in: query, schema: { type: boolean } }
+        - { name: unassigned, in: query, schema: { type: boolean } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: 'cf.{key}', in: query, schema: { type: string }, description: 'Custom-field filter, e.g. cf.environment=production. Repeatable keys AND together; multiselect matches when the array contains the value. Unknown or agent-only (for requesters) keys give 400.' }
+      responses: { '200': { description: page } }
+  /api/v1/tickets/stats: { get: { summary: "Open ticket counts by kind, priority and status", responses: { '200': { description: ok } } } }
+  /api/v1/tickets/{ref}:
+    parameters: [{ $ref: '#/components/parameters/Ref' }]
+    get: { summary: Get a ticket (returns ETag), responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Ticket' } } } }, '404': { $ref: '#/components/responses/Problem' } } }
+    patch:
+      summary: Update fields (agents only)
+      description: '`custom` is a merge patch - only keys present change; null clears an optional field. Required fields cannot be cleared. Before/after values are written to the timeline and audit log.'
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/TicketPatch' } } } }
+      responses: { '200': { description: updated }, '412': { $ref: '#/components/responses/Problem' } }
+  /api/v1/tickets/{ref}/transitions:
+    post:
+      summary: Move the ticket through its workflow
+      description: 'Optional `custom` (merge patch) is applied first, so fields marked required_to_resolve can be supplied in the same call; resolving otherwise fails 422 with errors[custom.<key>].'
+      parameters: [{ $ref: '#/components/parameters/Ref' }, { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Transition' } } } }
+      responses: { '200': { description: transitioned }, '409': { $ref: '#/components/responses/Problem' } }
+  /api/v1/tickets/{ref}/comments:
+    parameters: [{ $ref: '#/components/parameters/Ref' }]
+    get: { summary: "List comments, each with its attachments (internal notes hidden from requesters)", responses: { '200': { description: page } } }
+    post: { summary: Add a comment; attachment_ids are your own unused uploads on this ticket (up to 10; body may be empty when files are sent), requestBody: { content: { application/json: { schema: { type: object, properties: { body: { type: string }, internal: { type: boolean }, attachment_ids: { type: array, items: { type: string, format: uuid } } } } } } }, responses: { '201': { description: created } } }
+  /api/v1/tickets/bulk:
+    post:
+      summary: Apply one action to up to 100 tickets (staff only); each ticket succeeds or fails on its own
+      requestBody: { content: { application/json: { schema: { type: object, required: [refs, action], properties: { refs: { type: array, items: { type: string } }, action: { enum: [assign, unassign, status, priority, team, note] }, assignee_id: { type: string, format: uuid }, to: { type: string }, resolution: { type: string }, priority: { type: integer, minimum: 1, maximum: 4 }, team_id: { type: string, format: uuid }, body: { type: string }, internal: { type: boolean } } } } } }
+      responses: { '200': { description: per-ticket results with succeeded and failed counts }, '403': { description: requesters cannot use it } }
+  /api/v1/tickets/{ref}/merge:
+    post:
+      summary: Merge a duplicate into another ticket (links it, cancels it with a reply to its requester, notes the survivor)
+      parameters: [{name: ref, in: path, required: true, schema: {type: string}}]
+      requestBody: { content: { application/json: { schema: { type: object, required: [into], properties: { into: { type: string } } } } } }
+      responses: { '200': { description: the cancelled duplicate }, '409': { description: either ticket is in a state that cannot be merged } }
+  /api/v1/drafts:
+    get: { summary: Your own unsent tickets (private to you; at most 25), responses: { '200': { description: list } } }
+    post: { summary: Start a draft; it takes no ticket number and triggers no routing or SLA, requestBody: { content: { application/json: { schema: { type: object, required: [form], properties: { form: { type: string, description: "incident, request, f:<slug> or staff" }, title: { type: string }, data: { type: object, description: up to 60 KB of form state } } } } } }, responses: { '201': { description: created }, '422': { description: limit reached or invalid } } }
+  /api/v1/drafts/{id}:
+    put: { summary: Update a draft you own, parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: { '200': { description: updated }, '404': { description: not yours } } }
+    delete: { summary: Delete a draft you own, parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: { '204': { description: deleted } } }
+  /api/v1/admin/monitoring:
+    get: { summary: 'This server process over the last 24 hours, one point a minute: requests, 5xx errors, p50/p95/p99 latency in ms, and the slowest routes. Per replica; use /metrics for the whole fleet (admin)', responses: { '200': { description: '{since, interval_seconds, points, slowest_routes}' } } }
+  /api/v1/assistant:
+    get: { summary: 'Whether the assistant has a model key (set by an admin, or by the operator) and whether you can configure it', responses: { '200': { description: '{enabled, can_configure}' } } }
+  /api/v1/settings/ai:
+    get: { summary: 'AI assistant settings: provider, model, base URL, whether a key is set and its last characters, and the response time limit in seconds (5 to 28); never the key (admin)', responses: { '200': { description: ok } } }
+    put: { summary: 'Bring your own key: provider (anthropic or openai-compatible), model, base_url, api_key (omit to keep the stored one). Stored encrypted (admin)', responses: { '200': { description: ok }, '422': { description: invalid }, '503': { description: PROVOST_SECRET_KEY not set } } }
+    delete: { summary: Remove the workspace key; the assistant stops answering unless the operator set one (admin), responses: { '200': { description: ok } } }
+  /api/v1/settings/ai/test:
+    post: { summary: Make one tiny model call to check the key works (admin), responses: { '200': { description: ok }, '502': { description: the model rejected it }, '503': { description: not configured } } }
+  /api/v1/assistant/chat:
+    post: { summary: 'Ask the portal assistant (scope tickets:write). Returns a reply and sometimes a ticket draft; it never creates a ticket. 503 when no model is configured', requestBody: { content: { application/json: { schema: { type: object, required: [messages], properties: { messages: { type: array, items: { type: object, properties: { role: { enum: [user, assistant] }, content: { type: string } } } } } } } } }, responses: { '200': { description: '{reply, ticket?}' }, '502': { $ref: '#/components/responses/Problem' }, '503': { $ref: '#/components/responses/Problem' } } }
+  /api/v1/people:
+    get: { summary: "Find someone to raise a ticket for (needs q of 3+ characters; at most 8 active people, name and email only; 403 for end users when the workspace switch requesters_submit_for_others is off)", parameters: [{name: q, in: query, schema: {type: string}}], responses: { '200': { description: list } } }
+  /api/v1/replies:
+    get: { summary: Saved replies visible to you (staff only), responses: { '200': { description: list } } }
+    post: { summary: "Save a reply (private, team or workspace)", requestBody: { content: { application/json: { schema: { type: object, required: [name, body], properties: { name: { type: string }, body: { type: string }, visibility: { enum: [private, team, workspace] }, team_id: { type: string, format: uuid } } } } } }, responses: { '201': { description: created } } }
+  /api/v1/replies/{id}:
+    patch: { summary: Change a saved reply you own, parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: { '200': { description: updated } } }
+    delete: { summary: Delete a saved reply you own, parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: { '204': { description: deleted } } }
+  /api/v1/tickets/{ref}/presence:
+    post:
+      summary: Heartbeat; returns other staff viewing this ticket and a change marker
+      parameters: [{name: ref, in: path, required: true, schema: {type: string}}]
+      responses: {"200": {description: Viewers seen in the last 45s (always empty for requesters)}, "404": {description: Not visible to you}}
+    delete:
+      summary: Stop viewing this ticket
+      parameters: [{name: ref, in: path, required: true, schema: {type: string}}]
+      responses: {"204": {description: Left}}
+  /api/v1/tickets/{ref}/timeline: { get: { summary: Field-level history, parameters: [{ $ref: '#/components/parameters/Ref' }], responses: { '200': { description: page } } } }
+  /api/v1/tickets/{ref}/sla: { get: { summary: SLA timers, parameters: [{ $ref: '#/components/parameters/Ref' }], responses: { '200': { description: ok } } } }
+  /api/v1/tickets/{ref}/links:
+    parameters: [{ $ref: '#/components/parameters/Ref' }]
+    get: { summary: List links, responses: { '200': { description: ok } } }
+    post: { summary: Link another ticket, requestBody: { content: { application/json: { schema: { type: object, required: [ticket], properties: { ticket: { type: string }, type: { enum: [related, duplicate_of, caused_by, blocks] } } } } } }, responses: { '204': { description: linked } } }
+    delete: { summary: Remove a link, responses: { '204': { description: removed } } }
+  /api/v1/custom-fields:
+    get:
+      summary: List custom field definitions (requesters never see agent-only or inactive ones)
+      parameters: [{ name: kind, in: query, schema: { enum: [incident, request, problem, change] } }]
+      responses: { '200': { description: ok } }
+    post:
+      summary: Define a custom field (admin)
+      description: Types are text, long_text, email, url, phone, time, number, boolean, date, select, multiselect, user, ci. Application = type ci with ci_class application; environment = a select. key and type are immutable.
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/CustomField' } } } }
+      responses: { '201': { description: created }, '409': { $ref: '#/components/responses/Problem' }, '422': { $ref: '#/components/responses/Problem' } }
+  /api/v1/custom-fields/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Get a definition, responses: { '200': { description: ok } } }
+    patch: { summary: "Edit label, options, flags or deactivate (admin); key and type cannot change", responses: { '200': { description: ok } } }
+    delete: { summary: Delete the definition (admin). Stored ticket values are kept; prefer active=false, responses: { '204': { description: deleted } } }
+  /api/v1/uploads: { post: { summary: "Hold a file (multipart field file) until a ticket is created with its id in file_ids", responses: { '201': { description: held }, '413': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/templates:
+    get: { summary: 'List ticket templates (requesters: active + requester_visible only)', responses: { '200': { description: ok } } }
+    post: { summary: Create a template (admin), description: "layout orders the form: blocks of type summary, requester, details, files, field, heading, text, divider or page, with optional label, help, placeholder, half, display radio, show_if {key, equals}, choices (a question) and required (files). When given it decides form_fields, ask_title and ask_description.", responses: { '201': { description: created }, '422': { $ref: '#/components/responses/Problem' } } }
+  /api/v1/templates/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Get a template, responses: { '200': { description: ok } } }
+    patch: { summary: Update a template (admin), responses: { '200': { description: ok } } }
+    delete: { summary: Delete a template (admin), responses: { '204': { description: deleted } } }
+  /api/v1/forms/{slug}:
+    get:
+      summary: "A request form by its URL slug, with the definitions of the fields it asks for (requesters get active, requester-visible ones only)"
+      description: 'A form is a ticket template with a slug. Submit it with POST /tickets and `template_id`; `form_required` fields are enforced for that form only. Routing: the template team, else the CI owner, else the workspace `default_team_id` (the service desk).'
+      parameters: [{ name: slug, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: '{form, fields}' }, '404': { $ref: '#/components/responses/Problem' } }
+  /api/v1/admin/overview:
+    get: { summary: 'Admin landing data: uptime of this server, database latency, job queue and webhook backlog, people and AI agents, teams with open tickets, ticket counts (admin)', responses: { '200': { description: ok } } }
+  /api/v1/reports/run:
+    post:
+      summary: Run a structured report over tickets (scope reports:read)
+      description: 'Body: {filters:[{field,op,value}], group_by, metric (count | avg_resolution_hours), days, mode (aggregate | rows), sort, limit}. Fields, operators and dimensions come from closed lists (anything else is 422); values are bind parameters, never SQL. The result is limited to the tickets the caller may see: without the `tickets:all` scope that is the tickets of their teams plus their own.'
+      responses: { '200': { description: '{mode, points:[{key,label,value}]} or {mode, rows:[...]}' }, '422': { $ref: '#/components/responses/Problem' } }
+  /api/v1/views:
+    get: { summary: "Saved views you can use - yours, your teams', and workspace-wide", responses: { '200': { description: ok } } }
+    post: { summary: "Save a view (reports:write); visibility private, team (you must belong) or workspace (admin)", responses: { '201': { description: created } } }
+  /api/v1/views/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Get a view, responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/Problem' } } }
+    patch: { summary: Update a view (owner or admin), responses: { '200': { description: ok } } }
+    delete: { summary: Delete a view (owner or admin), responses: { '204': { description: deleted } } }
+  /api/v1/dashboards:
+    get: { summary: 'Dashboards you can open, plus home_id (your landing dashboard)', responses: { '200': { description: ok } } }
+    post: { summary: 'Create a dashboard: widgets [{id,type stat|bar|line|table,title,span 1-3,query}] (reports:write)', responses: { '201': { description: created }, '422': { $ref: '#/components/responses/Problem' } } }
+  /api/v1/dashboards/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Get a dashboard, responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/Problem' } } }
+    patch: { summary: "Update widgets, name or sharing (owner or admin)", responses: { '200': { description: ok } } }
+    delete: { summary: Delete a dashboard (owner or admin), responses: { '204': { description: deleted } } }
+  /api/v1/me/home-dashboard:
+    put: { summary: 'Choose the dashboard you land on after sign-in; {dashboard_id: null} clears it', responses: { '200': { description: ok } } }
+  /mcp:
+    post:
+      summary: Model Context Protocol endpoint (Streamable HTTP, JSON-RPC 2.0)
+      description: Bearer API token. Methods initialize, ping, tools/list (scope-filtered), tools/call. Tools map onto the REST routes and inherit their auth, scopes and audit.
+      responses: { '200': { description: JSON-RPC response }, '202': { description: notification accepted }, '401': { description: missing/invalid token } }
+  /api/v1/sso/providers:
+    get: { summary: List SSO providers (admin); includes the callback_url to register at the IdP, responses: { '200': { description: ok } } }
+    post:
+      summary: Configure an OIDC provider (admin)
+      description: 'type azure (tenant_id), okta (domain or issuer), google (allowed_domains required) or oidc (issuer). The issuer is validated by OIDC discovery. client_secret is write-only and encrypted at rest.'
+      responses: { '201': { description: created }, '422': { $ref: '#/components/responses/Problem' }, '501': { description: PROVOST_PUBLIC_URL / PROVOST_SECRET_KEY not set } }
+  /api/v1/sso/providers/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch: { summary: Update a provider (admin), responses: { '200': { description: ok } } }
+    delete: { summary: Delete a provider (admin), responses: { '204': { description: deleted } } }
+  /api/v1/auth/sso/providers: { get: { summary: 'Public: sign-in options for ?workspace=<slug>', security: [], responses: { '200': { description: ok } } } }
+  /api/v1/auth/sso/{id}/login: { get: { summary: 'Public: start login (302 to the IdP); optional return_to', security: [], parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '302': { description: redirect } } } }
+  /api/v1/auth/sso/callback: { get: { summary: 'Public: IdP redirect target; redirects to return_to?code= or returns the token as JSON', security: [], responses: { '200': { description: token }, '302': { description: redirect }, '403': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/auth/sso/token: { post: { summary: 'Public: exchange the one-time code for a session token', security: [], responses: { '200': { description: '{token, expires_at}' }, '401': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/notification-channels:
+    get: { summary: List notification channels (admin), responses: { '200': { description: ok } } }
+    post: { summary: 'Create a channel: type slack, teams, discord (url is the incoming webhook) or email (url is up to 20 comma-separated addresses). Stored encrypted and never returned (admin)', responses: { '201': { description: created }, '503': { description: PROVOST_SECRET_KEY not set } } }
+  /api/v1/notification-channels/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch: { summary: "Update name, url, events or active (admin)", responses: { '200': { description: ok } } }
+    delete: { summary: Delete a channel (admin), responses: { '204': { description: deleted } } }
+  /api/v1/notification-channels/{id}/test: { post: { summary: Send a sample message (admin), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok }, '502': { description: channel rejected the message } } } }
+  /api/v1/me/notifications:
+    get: { summary: Your email notification preferences, responses: { '200': { description: ok } } }
+    put: { summary: 'Set email_enabled and/or events', responses: { '200': { description: ok } } }
+  /api/v1/inbound/email: { post: { summary: 'Email to ticket/comment (scope inbound). Body message/rfc822 or JSON', requestBody: { content: { message/rfc822: { schema: { type: string } }, application/json: { schema: { type: object } } } }, responses: { '201': { description: created or commented }, '200': { description: ignored or duplicate }, '422': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/tickets/{ref}/attachments:
+    parameters: [{ name: ref, in: path, required: true, schema: { type: string } }]
+    get: { summary: List attachments (requesters do not see internal ones), responses: { '200': { description: ok } } }
+    post: { summary: 'Upload one file (multipart: file, internal)', requestBody: { content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary }, internal: { type: boolean } } } } } }, responses: { '201': { description: created }, '413': { $ref: '#/components/responses/Problem' } } }
+  /api/v1/attachments/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'Download (always as attachment, nosniff, sandboxed)', responses: { '200': { description: file bytes } } }
+    delete: { summary: "Delete (uploader, agent or admin)", responses: { '204': { description: deleted } } }
+  /api/v1/workspace:
+    get: { summary: 'Workspace settings including sso_enforcement', responses: { '200': { description: ok } } }
+    patch: { summary: 'Update name and sso_enforcement (off|members|all) (admin)', responses: { '200': { description: ok }, '422': { $ref: '#/components/responses/Problem' } } }
+  /api/v1/sessions:
+    get: { summary: 'List your sign-in sessions (SSO, key-pair)', responses: { '200': { description: ok } } }
+    delete: { summary: 'Log out everywhere: revoke all your sessions', responses: { '200': { description: '{revoked: n}' } } }
+  /api/v1/auth/logout: { post: { summary: 'End the current session', responses: { '204': { description: ended }, '400': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/users/{id}/revoke-tokens: { post: { summary: 'Revoke a user''s tokens immediately; body {kinds:[...]} optional (admin)', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: '{revoked: n}' } } } }
+  /api/v1/audit/export: { get: { summary: 'Stream the audit log as NDJSON, oldest first; resume with after=<id> (admin)', responses: { '200': { description: application/x-ndjson } } } }
+  /api/v1/service-accounts:
+    get: { summary: List service accounts and agents (admin), responses: { '200': { description: ok } } }
+    post: { summary: 'Create a service account (kind service) or AI agent (kind agent); owner_id defaults to the creator (admin)', responses: { '201': { description: created } } }
+  /api/v1/service-accounts/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Get a service account (admin), responses: { '200': { description: ok } } }
+    patch: { summary: 'Update name, description, role, owner or active (admin)', responses: { '200': { description: ok } } }
+  /api/v1/service-accounts/{id}/keys:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: List public keys (admin), responses: { '200': { description: ok } } }
+    post: { summary: 'Register a PEM public key, or generate=true to receive a private key once (admin)', responses: { '201': { description: created } } }
+  /api/v1/service-accounts/{id}/keys/{key_id}: { delete: { summary: Revoke a key (admin), parameters: [{ $ref: '#/components/parameters/Id' }, { name: key_id, in: path, required: true, schema: { type: string, format: uuid } }], responses: { '204': { description: revoked } } } }
+  /api/v1/auth/token: { post: { summary: 'Public: exchange a signed JWT assertion (RFC 7523 jwt-bearer grant) for a short-lived access token', security: [], responses: { '200': { description: '{access_token, token_type, expires_in, scope}' }, '401': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/tokens/{id}/rotate: { post: { summary: 'Replace a token (same owner, scopes, kind, IP allowlist); grace_minutes keeps the old one valid briefly', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '201': { description: new token } } } }
+  /api/v1/auth/saml/{id}/metadata: { get: { summary: 'Public: SAML service-provider metadata', security: [], parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: XML } } } }
+  /api/v1/auth/saml/{id}/acs: { post: { summary: 'Public: SAML assertion consumer service (HTTP-POST binding)', security: [], parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: token }, '302': { description: redirect }, '403': { $ref: '#/components/responses/Problem' } } } }
+  /scim/v2/Users:
+    get: { summary: 'SCIM: list/filter users (scim scope)', responses: { '200': { description: ListResponse } } }
+    post: { summary: 'SCIM: create user', responses: { '201': { description: created }, '409': { description: uniqueness } } }
+  /scim/v2/Users/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'SCIM: get user', responses: { '200': { description: ok } } }
+    put: { summary: 'SCIM: replace user', responses: { '200': { description: ok } } }
+    patch: { summary: 'SCIM: patch user (Okta and Entra styles)', responses: { '200': { description: ok } } }
+    delete: { summary: 'SCIM: deactivate user and revoke all their tokens', responses: { '204': { description: deactivated } } }
+  /scim/v2/Groups:
+    get: { summary: 'SCIM: list groups (teams)', responses: { '200': { description: ok } } }
+    post: { summary: 'SCIM: create group (team)', responses: { '201': { description: created } } }
+  /scim/v2/Groups/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: 'SCIM: get group', responses: { '200': { description: ok } } }
+    put: { summary: 'SCIM: replace group', responses: { '200': { description: ok } } }
+    patch: { summary: 'SCIM: add/remove/replace members, rename', responses: { '200': { description: ok } } }
+    delete: { summary: 'SCIM: delete group (team)', responses: { '204': { description: deleted } } }
+  /scim/v2/ServiceProviderConfig: { get: { summary: 'SCIM: capabilities', responses: { '200': { description: ok } } } }
+  /scim/v2/ResourceTypes: { get: { summary: 'SCIM: resource types', responses: { '200': { description: ok } } } }
+  /scim/v2/Schemas: { get: { summary: 'SCIM: schemas', responses: { '200': { description: ok } } } }
+  /api/v1/cis:
+    post: { summary: Create a configuration item, requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/CI' } } } }, responses: { '201': { description: created } } }
+    get: { summary: List / search CIs, parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }, { name: class, in: query, schema: { type: string } }, { name: status, in: query, schema: { type: string } }, { name: q, in: query, schema: { type: string } }, { name: attr, in: query, schema: { type: string }, description: "JSON containment filter, for example {\"env\":\"prod\"}" }], responses: { '200': { description: page } } }
+  /api/v1/cis/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Get CI, responses: { '200': { description: ok } } }
+    patch: { summary: Update CI, parameters: [{ $ref: '#/components/parameters/IfMatch' }], responses: { '200': { description: ok } } }
+    delete: { summary: Delete CI, responses: { '204': { description: deleted } } }
+  /api/v1/cis/{id}/graph:
+    get:
+      summary: Dependency / blast-radius graph
+      parameters: [{ $ref: '#/components/parameters/Id' }, { name: direction, in: query, schema: { enum: [upstream, downstream], default: upstream } }, { name: depth, in: query, schema: { type: integer, minimum: 1, maximum: 10, default: 3 } }]
+      responses: { '200': { description: nodes and edges } }
+  /api/v1/cis/{id}/relationships: { post: { summary: Add a directed relationship, parameters: [{ $ref: '#/components/parameters/Id' }], requestBody: { content: { application/json: { schema: { type: object, required: [to_ci], properties: { to_ci: { type: string, format: uuid }, type: { type: string, default: depends_on } } } } } }, responses: { '201': { description: created } } } }
+  /api/v1/relationships/{id}: { delete: { summary: Remove relationship, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: removed } } } }
+  /api/v1/automation/rules:
+    get: { summary: List automation rules and the events they can start from (admin), responses: { '200': { description: ok } } }
+    post: { summary: "Create a rule: trigger, conditions (all must match) and actions (admin)", responses: { '201': { description: created }, '422': { $ref: '#/components/responses/Problem' } } }
+  /api/v1/automation/rules/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch: { summary: Update a rule (admin), responses: { '200': { description: ok } } }
+    delete: { summary: Delete a rule (admin), responses: { '204': { description: deleted } } }
+  /api/v1/automation/runs: { get: { summary: The latest 50 times a rule ran (admin), responses: { '200': { description: ok } } } }
+  /api/v1/sla/calendars:
+    get: { summary: List business calendars, responses: { '200': { description: ok } } }
+    post: { summary: Create calendar (admin), responses: { '201': { description: created } } }
+  /api/v1/sla/calendars/{id}: { delete: { summary: Delete calendar (admin), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: deleted } } } }
+  /api/v1/sla/policies:
+    get: { summary: List SLA policies, responses: { '200': { description: ok } } }
+    post: { summary: Create policy (admin), responses: { '201': { description: created } } }
+  /api/v1/sla/policies/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch: { summary: Update policy (admin), responses: { '200': { description: ok } } }
+    delete: { summary: Delete policy (admin), responses: { '204': { description: deleted } } }
+  /api/v1/audit: { get: { summary: Query the append-only audit log (admin), parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }, { name: action, in: query, schema: { type: string } }, { name: entity_type, in: query, schema: { type: string } }, { name: entity_id, in: query, schema: { type: string } }, { name: actor_id, in: query, schema: { type: string } }, { name: since, in: query, schema: { type: string, format: date-time } }, { name: until, in: query, schema: { type: string, format: date-time } }], responses: { '200': { description: page } } } }
+  /api/v1/webhooks:
+    get: { summary: List webhook subscriptions (admin), responses: { '200': { description: ok } } }
+    post:
+      summary: Subscribe to events (admin). The signing secret is shown once.
+      description: |
+        Deliveries are POSTed with header `X-Provost-Signature` = `t=<unix>,v1=<hex hmac-sha256(secret, t + "." + body)>`, retried with backoff for ~10 attempts.
+      responses: { '201': { description: created } }
+  /api/v1/webhooks/{id}: { delete: { summary: Delete subscription (admin), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: deleted } } } }
+  /api/v1/roles:
+    get: { summary: List custom roles (admin), responses: { '200': { description: ok } } }
+    post: { summary: Create a custom role - a scope set over base role agent or requester (admin), responses: { '201': { description: created } } }
+  /api/v1/roles/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Get role (admin), responses: { '200': { description: ok } } }
+    patch: { summary: Update role; takes effect immediately for holders (admin), responses: { '200': { description: ok } } }
+    delete: { summary: Delete role; 409 role_in_use while assigned (admin), responses: { '204': { description: deleted } } }
+  /api/v1/approvals: { get: { summary: Approvals awaiting my decision, responses: { '200': { description: ok } } } }
+  /api/v1/approvals/{id}: { delete: { summary: Cancel a pending approval request, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: cancelled } } } }
+  /api/v1/approvals/{id}/decision: { post: { summary: Approve or reject (only the named approver; never the requester of the change), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: decided } } } }
+  /api/v1/tickets/{ref}/approvals:
+    parameters: [{ $ref: '#/components/parameters/Ref' }]
+    get: { summary: Approvals on a ticket, responses: { '200': { description: ok } } }
+    post: { summary: "Request approval from a user. Changes cannot move open to scheduled without one (409 approval_required, approval_pending, approval_rejected)", responses: { '201': { description: created } } }
+  /api/v1/kb/articles:
+    get:
+      summary: List or search articles. q ranks by relevance (no cursor); otherwise newest first. Requesters only see published, audience=all articles.
+      parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }, { name: q, in: query, schema: { type: string } }, { name: status, in: query, schema: { enum: [draft, published, archived] } }, { name: category, in: query, schema: { type: string } }, { name: tag, in: query, schema: { type: string } }, { name: featured, in: query, description: "true: only the featured articles shown beside the ticket forms (at most 8 per workspace)", schema: { type: boolean } }, { name: match, in: query, description: "any: with q, a match on any word is enough (live suggestions)", schema: { enum: [any] } }]
+      responses: { '200': { description: page } }
+    post: { summary: "Create a draft article (kb:write; featured is optional and capped at 8)", responses: { '201': { description: created } } }
+  /api/v1/kb/articles/{ref}:
+    parameters: [{ name: ref, in: path, required: true, description: id or slug, schema: { type: string } }]
+    get: { summary: Get article, responses: { '200': { description: ok } } }
+    patch: { summary: Edit (new version recorded; honours If-Match), responses: { '200': { description: ok } } }
+    delete: { summary: Delete (admin), responses: { '204': { description: deleted } } }
+  /api/v1/kb/articles/{ref}/publish: { post: { summary: Publish, parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } } }
+  /api/v1/kb/articles/{ref}/unpublish: { post: { summary: Back to draft, parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } } }
+  /api/v1/kb/articles/{ref}/archive: { post: { summary: Archive, parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } } }
+  /api/v1/kb/articles/{ref}/versions: { get: { summary: Edit history (kb:write), parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } } }
+  /api/v1/tickets/{ref}/kb:
+    parameters: [{ name: ref, in: path, required: true, schema: { type: string } }]
+    get: { summary: Articles linked to the ticket, responses: { '200': { description: ok } } }
+    post: { summary: Link an article, requestBody: { content: { application/json: { schema: { type: object, required: [article_id], properties: { article_id: { type: string, format: uuid } } } } } }, responses: { '201': { description: linked } } }
+  /api/v1/tickets/{ref}/kb/suggest: { get: { summary: Suggest articles from the ticket title, parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } } }
+  /api/v1/tickets/{ref}/kb/{article_id}: { delete: { summary: Unlink article, parameters: [{ name: ref, in: path, required: true, schema: { type: string } }, { name: article_id, in: path, required: true, schema: { type: string, format: uuid } }], responses: { '204': { description: unlinked } } } }
+  /api/v1/cis/import:
+    post:
+      summary: Bulk upsert CIs by (class, name). JSON {"items":[...]} or text/csv (header row; attributes.x and custom.x columns; owner_team by name). Max 500 rows; rows are independent. ?dry_run=true writes nothing.
+      parameters: [{ name: dry_run, in: query, schema: { type: boolean } }]
+      responses: { '200': { description: per-row report } }
+  /api/v1/tickets/import:
+    post:
+      summary: Bulk create tickets (staff). JSON or text/csv; requester_email, assignee_email and team resolve by name; labels are semicolon separated in CSV. Not idempotent - dry_run first.
+      parameters: [{ name: dry_run, in: query, schema: { type: boolean } }]
+      responses: { '200': { description: per-row report } }
+  /api/v1/cis/{id}/impact:
+    get:
+      summary: Blast-radius report - affected CIs by class, open tickets on them, owning teams
+      parameters: [{ $ref: '#/components/parameters/Id' }, { name: direction, in: query, schema: { enum: [upstream, downstream], default: upstream } }, { name: depth, in: query, schema: { type: integer, minimum: 1, maximum: 10, default: 3 } }]
+      responses: { '200': { description: report } }
+  /api/v1/tickets/{ref}/impact: { get: { summary: Blast radius of the ticket's CI (staff; 409 no_ci if none), parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: report } } } }
+  /api/v1/licence: { get: { summary: Enterprise licence status (admin), responses: { '200': { description: status } } } }
+  /api/v1/oauth/authorize:
+    post:
+      summary: Consent-UI call. A signed-in person approves an OAuth client; returns the redirect carrying a single-use code. Apps can never be granted admin, scim or inbound.
+      requestBody: { content: { application/json: { schema: { type: object, required: [client_id, redirect_uri, code_challenge, code_challenge_method], properties: { client_id: { type: string }, redirect_uri: { type: string }, code_challenge: { type: string }, code_challenge_method: { enum: [S256] }, scope: { type: string }, state: { type: string } } } } } }
+      responses: { '200': { description: redirect_to } }
+  /oauth/register: { post: { summary: 'Public: dynamic client registration (RFC 7591), public PKCE clients only', security: [], responses: { '201': { description: client } } } }
+  /oauth/authorize: { get: { summary: 'Public: authorization endpoint; validates the request and redirects the browser to the consent UI', security: [], responses: { '302': { description: redirect } } } }
+  /oauth/token: { post: { summary: 'Public: token endpoint (authorization_code with PKCE, refresh_token with rotation and reuse detection)', security: [], requestBody: { content: { application/x-www-form-urlencoded: { schema: { type: object } } } }, responses: { '200': { description: tokens } } } }
+  /oauth/revoke: { post: { summary: 'Public: revoke an access or refresh token (RFC 7009)', security: [], requestBody: { content: { application/x-www-form-urlencoded: { schema: { type: object } } } }, responses: { '200': { description: ok } } } }
+  /oauth/clients/{id}: { get: { summary: 'Public: client name and redirect URIs, for the consent screen', security: [], parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: client } } } }
+  /.well-known/oauth-protected-resource: { get: { summary: 'Public: RFC 9728 protected resource metadata for /mcp', security: [], responses: { '200': { description: metadata } } } }
+  /.well-known/oauth-authorization-server: { get: { summary: 'Public: RFC 8414 authorization server metadata', security: [], responses: { '200': { description: metadata } } } }

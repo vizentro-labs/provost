@@ -1,0 +1,20 @@
+Provost
+Copyright (c) 2026 Vizentro
+
+LICENSING STRUCTURE
+
+1. Everything in this repository EXCEPT the `ee/` directory is licensed under the
+   GNU Affero General Public License, version 3 (see `LICENSE`).
+
+2. Every file named `ee_*` (and everything inside the `ee/` directory) is licensed under the Provost Enterprise
+   Licence (see `ee/LICENSE.md`). It is NOT open source. You may read it and use it
+   for development and testing; production use needs a paid licence.
+
+3. The name "Provost" and the Provost logo are trademarks of the owner and are not
+   licensed under either licence (see `TRADEMARK.md`).
+
+4. Third-party components keep their own licences.
+
+Contributions are accepted only under the Contributor Licence Agreement
+(see `CONTRIBUTING.md` and `CLA.md`).
+

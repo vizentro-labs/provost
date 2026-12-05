@@ -1,0 +1,123 @@
+# Provost Helm values. Everything the app reads from PROVOST_* environment variables is set here.
+
+image:
+  repository: ghcr.io/vizentro-labs/provost   # build with backend/Dockerfile and push; no image is published yet
+  tag: ""                                      # defaults to the chart appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# "all": one Deployment runs API + background workers (PROVOST_ROLE=all).
+# "split": an API Deployment and a separate worker Deployment, scaled independently.
+topology: all
+
+api:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+worker:             # only used when topology: split
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+# ---------------------------------------------------------------- database
+# Provost needs PostgreSQL 15+ (16 recommended). Use a managed or operator-run instance in production.
+database:
+  # Either give a URL here (stored in a chart-managed Secret)...
+  url: ""         # postgres://user:pass@host:5432/provost?sslmode=require
+  # ...or reference a Secret you manage (recommended). It must contain the key below.
+  existingSecret: ""
+  existingSecretKey: PROVOST_DATABASE_URL
+  maxConns: 20
+
+# Demo / evaluation only: a single-replica PostgreSQL with a PVC and NO backups or HA.
+postgresql:
+  enabled: false
+  image: postgres:16
+  user: provost
+  password: ""          # required when enabled
+  database: provost
+  persistence: { size: 10Gi, storageClass: "" }
+
+# ----------------------------------------------------------------- app config
+# Non-secret settings; each key becomes PROVOST_<KEY>. Use UPPER_SNAKE names as in the README.
+config:
+  LOG_LEVEL: info
+  RATE_LIMIT_RPS: "20"
+  RATE_LIMIT_BURST: "40"
+  MCP_ENABLED: "true"
+  # PUBLIC_URL: https://provost.example.com     # required for SSO, OAuth for MCP and email links
+  # TRUST_PROXY: "true"                         # only behind exactly one trusted proxy/ingress
+  # SSO_RETURN_URLS: https://app.example.com/login
+  # AUDIT_RETENTION_DAYS: "365"
+  # SMTP_HOST: smtp.example.com
+  # SMTP_PORT: "587"
+  # SMTP_FROM: provost@example.com
+  # SMTP_SECURITY: starttls
+  # INBOUND_ADDRESS: support@example.com
+  # MAX_ATTACHMENT_BYTES: "10485760"
+
+# Secret settings. Either fill values (a chart-managed Secret is created)...
+secrets:
+  SECRET_KEY: ""              # >= 24 chars; encrypts SSO client secrets and notification URLs. Required with SSO/notifications.
+  # SMTP_USERNAME: ""
+  # SMTP_PASSWORD: ""
+  # LICENCE: ""               # enterprise licence string
+# ...or point at a Secret you manage whose keys are PROVOST_* names (e.g. PROVOST_SECRET_KEY).
+existingSecret: ""
+
+# ------------------------------------------------------------------ exposure
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: provost.example.com
+  tls:
+    enabled: true
+    secretName: provost-tls
+
+# ----------------------------------------------------------------- migrations
+migrations:
+  # auto: every pod migrates at startup. Safe with several replicas (a Postgres advisory lock serialises it)
+  #       and works on first install, including with the chart-managed Secret and bundled PostgreSQL.
+  # hook: a Helm pre-install/pre-upgrade Job migrates first and pods start with auto-migrate off.
+  #       Requires a pre-existing database (database.existingSecret must be set) because hooks run
+  #       before the chart's own Secrets and PostgreSQL are created.
+  mode: auto
+
+# ------------------------------------------------------------------ first admin
+# A Helm post-install/post-upgrade Job creates the first workspace and admin, once. It is a no-op
+# whenever an admin already exists, so it is safe on every upgrade.
+bootstrap:
+  enabled: false
+  email: ""                 # admin email (required when enabled)
+  workspace: default
+  workspaceName: Default
+  # Secret holding the admin's API token under key PROVOST_BOOTSTRAP_TOKEN (pvt_ + >= 43 random chars), e.g.
+  #   kubectl create secret generic provost-admin --from-literal=PROVOST_BOOTSTRAP_TOKEN="pvt_$(openssl rand -base64 48 | tr '+/' '-_' | tr -d '=\n')"
+  # Empty: a token is generated and printed once in the Job's logs (kubectl logs job/<release>-provost-bootstrap).
+  tokenSecret: ""
+
+# --------------------------------------------------------------------- misc
+serviceAccount: { create: true, name: "", annotations: {} }
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+extraEnv: []            # raw env entries, e.g. [{name: PROVOST_X, value: y}]
