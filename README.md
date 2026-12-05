@@ -72,18 +72,15 @@ You need Docker with Compose.
 docker compose up --build
 ```
 
-Open <http://localhost:8080/>, choose **Sign in with token**, and paste:
+Open <http://localhost:8080/>. The first visit asks you to **create your admin account**: organisation name, your name, email and password. After that the same address is the sign-in page, with a button for each single sign-on provider you add under Admin.
 
-```
-pvt_localdevonlyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-```
-
-That signs you in as `admin@example.com`. You get the support console (queue, dashboards, knowledge, admin) and **Get help** in the menu shows what an end user sees.
+You get the support console (queue, dashboards, knowledge, admin) and **Get help** in the menu shows what an end user sees.
 
 > [!WARNING]
-> The default token is public, so the app only listens on this machine. Before opening it to anyone else, change the port mapping in `docker-compose.yml`, change the database password, and create a `.env` file next to `docker-compose.yml` with
-> `PROVOST_ADMIN_TOKEN=pvt_` followed by at least 43 random characters, and `PROVOST_ADMIN_EMAIL=you@example.com`.
+> Until the admin account exists, whoever opens the app first can create it. The quick start only listens on this machine. Finish setup and change the database password before changing the port mapping in `docker-compose.yml`.
 
+- Forgot the admin password? `docker compose exec provost /provost set-password --email you@example.com`
+- Upgrading from a version that signed in with a token: run the same command once to give your admin a password.
 - Data lives in the `pgdata` volume. `docker compose down` keeps it; `docker compose down -v` wipes it.
 - Email, single sign-on, retention, AI and the rest are environment variables: see [`backend/README.md`](backend/README.md).
 
@@ -96,19 +93,19 @@ docker compose -f docker-compose.demo.yml up --build -d    # about a minute the 
 docker compose -f docker-compose.demo.yml down -v          # throw it away
 ```
 
-Open <http://localhost:8081/>, choose **Sign in with token**, and pick whose eyes to look through:
+Open <http://localhost:8081/> and sign in with the password `provost-demo-password`, picking whose eyes to look through:
 
-| Person | Role | Token |
+| Person | Role | Email |
 | --- | --- | --- |
-| Priya Raman | Admin | `pvt_demo-admin-local-only-000000000000000000000000` |
-| Marcus Bell | Service desk lead | `pvt_demo-lead-local-only-0000000000000000000000000` |
-| Jo Park | Service desk agent | `pvt_demo-agent-local-only-000000000000000000000000` |
-| Sam Okafor | End user | `pvt_demo-user-local-only-0000000000000000000000000` |
+| Priya Raman | Admin | `priya.raman@harborline.example` |
+| Marcus Bell | Service desk lead | `marcus.bell@harborline.example` |
+| Jo Park | Service desk agent | `jo.park@harborline.example` |
+| Sam Okafor | End user | `sam.okafor@harborline.example` |
 
 <details>
 <summary>Good to know</summary>
 
-- It has its own database and only listens on this machine, because those tokens are public.
+- It has its own database and only listens on this machine, because that password is public. API tokens for the same people are in `docker-compose.demo.yml`.
 - Dates count back from the moment of seeding, so more tickets become overdue as days pass. Reseed to freshen it. The audit log shows the seed time.
 - `provost seed-demo` fills any empty, bootstrapped workspace with the same data. Run it **before** the server starts, so automation rules and notifications do not react to the history as it is written.
 
@@ -135,8 +132,7 @@ Self-installs unlock paid features with a signed licence key (`PROVOST_LICENCE`)
 # Backend: Go 1.26 and PostgreSQL 15+
 cd backend
 export PROVOST_DATABASE_URL='postgres://user:pass@localhost:5432/provost?sslmode=disable'
-go run ./cmd/provost bootstrap --email you@example.com    # prints an admin token
-go run ./cmd/provost serve                                 # http://localhost:8080
+go run ./cmd/provost serve                                 # http://localhost:8080, then create your admin account
 PROVOST_TEST_DATABASE_URL='postgres://user:pass@localhost:5432/provost_test?sslmode=disable' go test ./...
 
 # Frontend: Node 20+. The build writes into backend/internal/ui/static, which the binary embeds

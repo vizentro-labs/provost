@@ -27,13 +27,13 @@ function Form({ w, teams }: { w: Ws; teams: Team[] }) {
   const toast = useToast();
   const save = useMutation({
     mutationFn: () => api("/api/v1/workspace", { method: "PATCH", body: { name: d.name.trim(), sso_enforcement: d.sso_enforcement, change_approval_required: d.change_approval_required, requesters_submit_for_others: d.requesters_submit_for_others, default_team_id: d.default_team_id, inbound_email: d.inbound_email } }),
-    onSuccess: () => { toast("Workspace settings saved"); qc.invalidateQueries({ queryKey: ["workspace"] }); },
+    onSuccess: () => { toast("Settings saved"); qc.invalidateQueries({ queryKey: ["workspace"] }); },
   });
   const inb = (k: Partial<Ws["inbound_email"]>) => setD({ ...d, inbound_email: { ...d.inbound_email, ...k } });
   const dirty = JSON.stringify(d) !== JSON.stringify(w);
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="max-w-xl space-y-5">
-      <label className="block text-sm font-semibold">Workspace name
+      <label className="block text-sm font-semibold">Organisation name
         <Input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} maxLength={200} required className="mt-1" />
       </label>
       <label className="flex flex-col gap-1 text-sm font-semibold">Single sign-on
@@ -73,7 +73,7 @@ export default function AdminConfig() {
   const t = useQuery({ queryKey: ["teams"], queryFn: () => api<{ data: Team[] }>("/api/v1/teams") });
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
-      <PageHeader title="Workspace settings" description="Settings that apply to everyone. Time limits for the AI assistant are on the AI assistant page under Connections." />
+      <PageHeader title="General settings" description="Settings that apply to everyone. Time limits for the AI assistant are on the AI assistant page under Connections." />
       {w.isError && <p role="alert" className="text-sm text-red">{w.error.message}</p>}
       {w.data && <Form key={JSON.stringify(w.data)} w={w.data} teams={t.data?.data ?? []} />}
     </div>

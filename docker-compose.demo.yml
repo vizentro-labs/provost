@@ -4,7 +4,8 @@
 #   docker compose -f docker-compose.demo.yml down -v            throws the demo away (run "up" again for fresh data)
 #
 # It has its own database and volume, so it never touches the one docker-compose.yml uses.
-# The sign-in tokens below are public, which is why the port is only open to this machine. Never reuse this file for
+# Sign in with an email from the README and the password provost-demo-password.
+# That password and the tokens below are public, which is why the port is only open to this machine. Never reuse this file for
 # anything other people can reach.
 name: provost-demo
 
@@ -44,10 +45,11 @@ services:
       setup: { condition: service_completed_successfully }
     environment:
       <<: *database
+      DEMO_PASSWORD: provost-demo-password
       DEMO_LEAD_TOKEN: pvt_demo-lead-local-only-0000000000000000000000000
       DEMO_AGENT_TOKEN: pvt_demo-agent-local-only-000000000000000000000000
       DEMO_USER_TOKEN: pvt_demo-user-local-only-0000000000000000000000000
-    command: ["seed-demo", "--if-empty", "--lead-token-env=DEMO_LEAD_TOKEN", "--agent-token-env=DEMO_AGENT_TOKEN", "--user-token-env=DEMO_USER_TOKEN"]
+    command: ["seed-demo", "--if-empty", "--password-env=DEMO_PASSWORD", "--lead-token-env=DEMO_LEAD_TOKEN", "--agent-token-env=DEMO_AGENT_TOKEN", "--user-token-env=DEMO_USER_TOKEN"]
     restart: "no"
 
   provost:

@@ -14,6 +14,8 @@ import { PageHeader, EmptyState } from "@/components/ui/page";
 import { Table, Th, Td } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { List } from "@/components/ui/list";
+import { PasswordDialog } from "@/components/PasswordDialog";
+import { PasswordField } from "@/components/ui/field";
 
 type User = { id: string; email: string; name: string; kind: string; role: string; custom_role_id: string | null; active: boolean };
 type Team = { id: string; name: string; member_count: number };
@@ -102,6 +104,7 @@ export function PeoplePage() {
   const roles = useRoles();
   const [adding, setAdding] = useState(false);
   const [leaving, setLeaving] = useState<User | null>(null);
+  const [resetting, setResetting] = useState<User | null>(null);
   const patch = useMutation({
     mutationFn: ({ id, body }: { id: string; body: object }) => api(`/api/v1/users/${id}`, { method: "PATCH", body }),
     onSuccess: () => { toast("Saved"); qc.invalidateQueries({ queryKey: ["users"] }); },
@@ -117,7 +120,7 @@ export function PeoplePage() {
         <Button variant="primary" onClick={() => setAdding(true)}><UserPlus size={15} aria-hidden />Add person</Button>
       </PageHeader>
       <Table>
-          <thead><tr><Th>Person</Th><Th>Access</Th><Th>Status</Th></tr></thead>
+          <thead><tr><Th>Person</Th><Th>Access</Th><Th>Status</Th><Th><span className="sr-only">Password</span></Th></tr></thead>
           <tbody>
             {users.data?.data.map((u) => (
               <tr key={u.id}>
@@ -129,6 +132,7 @@ export function PeoplePage() {
                   </Select>
                 </Td>
                 <Td><label className="flex cursor-pointer items-center gap-2"><Checkbox checked={u.active} onChange={(e) => (e.target.checked ? patch.mutate({ id: u.id, body: { active: true } }) : setLeaving(u))} />{u.active ? "Active" : "Deactivated"}</label></Td>
+                <Td>{u.kind === "human" && <Button size="sm" onClick={() => setResetting(u)} aria-label={`Set password for ${u.name || u.email}`}>Set password</Button>}</Td>
               </tr>
             ))}
           </tbody>
@@ -142,13 +146,14 @@ export function PeoplePage() {
           </div>
         </DialogContent>
       </Dialog>
+      {resetting && <PasswordDialog person={{ id: resetting.id, name: resetting.name || resetting.email }} onClose={() => setResetting(null)} />}
       {adding && <AddPerson onClose={() => setAdding(false)} onDone={(n) => { setAdding(false); toast(`Added ${n}`); qc.invalidateQueries({ queryKey: ["users"] }); }} />}
     </div>
   );
 }
 
 function AddPerson({ onClose, onDone }: { onClose: () => void; onDone: (n: string) => void }) {
-  const [f, setF] = useState({ name: "", email: "", role: "agent" });
+  const [f, setF] = useState({ name: "", email: "", role: "agent", password: "" });
   const m = useMutation({ mutationFn: () => api("/api/v1/users", { method: "POST", body: f }), onSuccess: () => onDone(f.name || f.email) });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -159,6 +164,7 @@ function AddPerson({ onClose, onDone }: { onClose: () => void; onDone: (n: strin
           <label className="block text-sm font-semibold">Starts as
             <Select className={`${selectCls} mt-1 block w-full font-normal`} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="requester">Requester (portal only)</option><option value="agent">Support</option><option value="admin">Admin</option></Select>
           </label>
+          <PasswordField label="Password (optional)" autoComplete="new-password" value={f.password} onValue={(password) => setF({ ...f, password })} error={m.error instanceof ApiError ? m.error.errors?.password : undefined} hint="At least 12 characters. Leave empty if they use single sign-on." />
           {m.isError && <p className="text-sm text-red">{msg(m.error)}</p>}
           <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!f.email || !f.name || m.isPending}>Add</Button></div>
         </form>

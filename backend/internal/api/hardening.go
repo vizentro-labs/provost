@@ -136,14 +136,25 @@ func (s *Server) patchWorkspace(w http.ResponseWriter, r *http.Request, p *auth.
 			if n == 0 {
 				return httpx.Invalid(map[string]string{"sso_enforcement": "configure and activate an SSO provider first, or nobody could sign in"})
 			}
-			if p.Kind == "human" && p.TokenKind == "pat" && auth.PATBlocked(d.SSOEnforcement, p.Kind, p.Role) {
-				return httpx.Invalid(map[string]string{"sso_enforcement": "this would revoke your own token; make the change from an SSO session, or use 'members', which keeps admin tokens as break-glass"})
+			var ownPassword bool
+			if err := tx.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM api_tokens WHERE id=$1 AND name=$2)`, p.TokenID, passwordSession).Scan(&ownPassword); err != nil {
+				return err
+			}
+			if p.Kind == "human" && (p.TokenKind == "pat" || ownPassword) && auth.PATBlocked(d.SSOEnforcement, p.Kind, p.Role) {
+				return httpx.Invalid(map[string]string{"sso_enforcement": "this would end your own sign-in; make the change from an SSO session, or use 'members', which keeps admin tokens as break-glass"})
 			}
 		}
 		if _, err := tx.Exec(r.Context(), `UPDATE workspaces SET name=$2, sso_enforcement=$3, inbound_email_enabled=$4, inbound_auto_create=$5,
 			inbound_require_auth=$6, inbound_default_kind=$7, change_approval_required=$8, default_team_id=$9, requesters_submit_for_others=$10 WHERE id=$1`, p.WorkspaceID, d.Name, d.SSOEnforcement,
 			d.Inbound.Enabled, d.Inbound.AutoCreate, d.Inbound.RequireAuth, d.Inbound.DefaultKind, d.ChangeApproval, d.DefaultTeamID, d.SubmitForOthers); err != nil {
 			return err
+		}
+		if d.SSOEnforcement != "off" {
+			if _, err := tx.Exec(r.Context(), `UPDATE api_tokens t SET revoked_at=now() FROM users u
+				WHERE u.id = t.user_id AND t.workspace_id=$1 AND t.name=$2 AND t.kind='session' AND t.revoked_at IS NULL
+				AND ($3 = 'all' OR u.role <> 'admin')`, p.WorkspaceID, passwordSession, d.SSOEnforcement); err != nil {
+				return err
+			}
 		}
 		return audit.Record(r.Context(), tx, p.WorkspaceID, p, audit.Entry{Action: "workspace.updated", EntityType: "workspace", EntityID: &p.WorkspaceID,
 			Data: map[string]any{"name": d.Name, "sso_enforcement": d.SSOEnforcement, "sso_enforcement_before": before, "inbound_email": d.Inbound}})

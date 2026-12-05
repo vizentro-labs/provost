@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { ago, cn, when } from "@/lib/utils";
 import { Loading } from "@/components/ui/page";
 import { List } from "@/components/ui/list";
+import { SetupChecklist } from "@/components/SetupChecklist";
 
 type Overview = {
   server: { started_at: string; uptime_seconds: number; database_ms: number; mcp_enabled: boolean };
@@ -42,6 +43,8 @@ export default function Admin() {
     <div className="mx-auto max-w-7xl px-6 py-8">
       <h1 className="display mb-1 text-2xl font-semibold">Platform overview</h1>
       <p className="mb-6 text-mute">Refreshes every 30 seconds. Uptime is for the server you are connected to.</p>
+
+      <SetupChecklist people={d.people.humans} onTeams={d.teams.reduce((n, t) => n + t.members, 0)} />
 
       <h2 className="mb-2 text-sm font-semibold text-mute">Health</h2>
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

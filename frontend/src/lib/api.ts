@@ -39,7 +39,7 @@ export type Ticket = {
   custom?: Record<string, unknown>;
 };
 export type MyTeam = { id: string; name: string; lead: boolean };
-export type Me = { scopes?: string[]; teams?: MyTeam[]; user?: { id: string; email?: string; name?: string; role?: string } };
+export type Me = { has_password?: boolean; scopes?: string[]; teams?: MyTeam[]; user?: { id: string; email?: string; name?: string; role?: string } };
 export type Page<T> = { data: T[]; next_cursor?: string };
 
 export const qs = (p: Record<string, string | number | boolean | undefined>) => {

@@ -1,8 +1,7 @@
 # Run Provost on your own machine:   docker compose up --build
-# Then open http://localhost:8080/ and sign in with the token below.
+# Then open http://localhost:8080/ and create your admin account.
 #
-# This is for trying it out. Before anyone else uses it, change PROVOST_ADMIN_TOKEN (make a .env file next to this
-# one with PROVOST_ADMIN_TOKEN=pvt_ plus at least 43 random characters) and the database password.
+# This is for trying it out. Before anyone else can reach it, finish that setup and change the database password.
 services:
   db:
     image: postgres:16
@@ -16,22 +15,10 @@ services:
       interval: 3s
       retries: 20
 
-  # Runs once: creates the workspace, the "Service Desk" team and an admin whose token you choose. Safe to re-run.
-  setup:
-    build: ./backend
-    depends_on:
-      db: { condition: service_healthy }
-    environment:
-      PROVOST_DATABASE_URL: postgres://provost:provost@db:5432/provost?sslmode=disable
-      PROVOST_BOOTSTRAP_EMAIL: ${PROVOST_ADMIN_EMAIL:-admin@example.com}
-      PROVOST_ADMIN_TOKEN: ${PROVOST_ADMIN_TOKEN:-pvt_localdevonlyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX}
-    command: ["bootstrap", "--if-empty", "--workspace-name=Provost", "--name=Admin", "--token-env=PROVOST_ADMIN_TOKEN"]
-    restart: "no"
-
   provost:
     build: ./backend
     depends_on:
-      setup: { condition: service_completed_successfully }
+      db: { condition: service_healthy }
     environment:
       PROVOST_DATABASE_URL: postgres://provost:provost@db:5432/provost?sslmode=disable
       PROVOST_ADDR: ":8080"
@@ -41,7 +28,7 @@ services:
       PROVOST_AI_MODEL: ${PROVOST_AI_MODEL:-}
       PROVOST_AI_BASE_URL: ${PROVOST_AI_BASE_URL:-}
       # Email, SSO and the rest are optional; see backend/README.md for every setting.
-    # Only this machine can reach it. Change the token and database password before opening it to others.
+    # Only this machine can reach it. Finish setup and change the database password before opening it to others.
     ports: ["127.0.0.1:8080:8080"]
     restart: unless-stopped
 

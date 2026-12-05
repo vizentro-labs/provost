@@ -151,7 +151,7 @@ paths:
     get: { summary: "List users (scope users:read)", parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }, { name: role, in: query, schema: { type: string } }, { name: q, in: query, schema: { type: string } }], responses: { '200': { description: page } } }
     post:
       summary: Create a human, AI-agent or service user (admin)
-      requestBody: { content: { application/json: { schema: { type: object, required: [email, name], properties: { email: { type: string }, name: { type: string }, kind: { enum: [human, agent, service] }, role: { enum: [admin, agent, requester] } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [email, name], properties: { email: { type: string }, name: { type: string }, kind: { enum: [human, agent, service] }, role: { enum: [admin, agent, requester] }, password: { type: string, description: 'optional, people only, at least 12 characters' } } } } } }
       responses: { '201': { description: created } }
   /api/v1/users/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -342,6 +342,11 @@ paths:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     patch: { summary: Update a provider (admin), responses: { '200': { description: ok } } }
     delete: { summary: Delete a provider (admin), responses: { '204': { description: deleted } } }
+  /api/v1/auth/status: { get: { summary: 'Public: whether first-run setup is needed, and the SSO sign-in buttons', security: [], responses: { '200': { description: '{setup_required, providers}' } } } }
+  /api/v1/setup: { post: { summary: 'Public: create the organisation and first admin; works only on an empty install', security: [], requestBody: { content: { application/json: { schema: { type: object, required: [organisation, name, email, password], properties: { organisation: { type: string }, name: { type: string }, email: { type: string }, password: { type: string } } } } } }, responses: { '201': { description: '{token, expires_at}' }, '403': { $ref: '#/components/responses/Problem' }, '422': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/auth/login: { post: { summary: 'Public: sign in with email and password', security: [], requestBody: { content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } } }, responses: { '200': { description: '{token, expires_at}' }, '401': { $ref: '#/components/responses/Problem' }, '403': { $ref: '#/components/responses/Problem' }, '429': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/me/password: { post: { summary: 'Change your own password; body {current_password, new_password}', responses: { '204': { description: changed }, '422': { $ref: '#/components/responses/Problem' } } } }
+  /api/v1/users/{id}/password: { post: { summary: 'Set or reset a person''s password (admin); body {password}', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: set }, '404': { $ref: '#/components/responses/Problem' } } } }
   /api/v1/auth/sso/providers: { get: { summary: 'Public: sign-in options for ?workspace=<slug>', security: [], responses: { '200': { description: ok } } } }
   /api/v1/auth/sso/{id}/login: { get: { summary: 'Public: start login (302 to the IdP); optional return_to', security: [], parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '302': { description: redirect } } } }
   /api/v1/auth/sso/callback: { get: { summary: 'Public: IdP redirect target; redirects to return_to?code= or returns the token as JSON', security: [], responses: { '200': { description: token }, '302': { description: redirect }, '403': { $ref: '#/components/responses/Problem' } } } }

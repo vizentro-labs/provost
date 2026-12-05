@@ -1,10 +1,12 @@
 Provost is installing.
 
 {{- if .Values.bootstrap.enabled }}
-1. The first admin ({{ .Values.bootstrap.email }}) is created by the bootstrap Job.{{ if .Values.bootstrap.tokenSecret }} Its token is the one in Secret {{ .Values.bootstrap.tokenSecret }}.{{ else }} Read its token once with: kubectl logs job/{{ include "provost.fullname" . }}-bootstrap{{ end }}
+1. The first admin ({{ .Values.bootstrap.email }}) is created by the bootstrap Job. To sign in to the console, give it a password:
+   kubectl exec -it deploy/{{ include "provost.fullname" . }}{{ if eq .Values.topology "split" }}-api{{ end }} -- /provost set-password --email {{ .Values.bootstrap.email }}
+  {{ if .Values.bootstrap.tokenSecret }} Its token is the one in Secret {{ .Values.bootstrap.tokenSecret }}.{{ else }} Read its token once with: kubectl logs job/{{ include "provost.fullname" . }}-bootstrap{{ end }}
 {{- else }}
-1. Create the first workspace and admin (once), and keep the printed token:
-   kubectl exec -it deploy/{{ include "provost.fullname" . }}{{ if eq .Values.topology "split" }}-api{{ end }} -- /provost bootstrap --email you@example.com
+1. Open Provost and create the admin account. Until you do, anyone who can reach it can, so finish this
+   before exposing it{{ if .Values.ingress.enabled }} (the ingress below is already public to its network){{ end }}.
 {{- end }}
 {{- if .Values.ingress.enabled }}
 2. Open https://{{ .Values.ingress.host }}/

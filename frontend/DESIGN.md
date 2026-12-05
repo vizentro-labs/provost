@@ -22,7 +22,7 @@ Sources the rules come from: Anthropic `frontend-design`, Impeccable, Vercel Web
 
 ## Components
 
-Use these from `src/components/ui` instead of writing the markup again: `Button`, `Input` and `Textarea`, `Select`, `Checkbox` and `CheckboxField`, `Dialog`, the status, priority and tag badges, `Table` with `Th` and `Td`, `List`, `PageHeader`, `EmptyState` and `Loading`.
+Use these from `src/components/ui` instead of writing the markup again: `Button`, `Input` and `Textarea`, `TextField` and `PasswordField` (labelled, with hint and error), `Select`, `Checkbox` and `CheckboxField`, `Dialog`, the status, priority and tag badges, `Table` with `Th` and `Td`, `List`, `PageHeader`, `EmptyState` and `Loading`.
 
 ## Dashboards and charts
 

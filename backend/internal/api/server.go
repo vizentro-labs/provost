@@ -47,9 +47,11 @@ type Server struct {
 	notify  *notify.Service
 	box     *secrets.Box
 	ssoRate *Limiter
-	aiRate  *Limiter     // model calls, per person
-	aiHTTP  *http.Client // calls to a model endpoint: public addresses only, longer timeout than webhooks
-	mux     *http.ServeMux
+	// password sign-in: per address and account, and per address
+	loginRate, loginIPRate *Limiter
+	aiRate                 *Limiter     // model calls, per person
+	aiHTTP                 *http.Client // calls to a model endpoint: public addresses only, longer timeout than webhooks
+	mux                    *http.ServeMux
 }
 
 func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server {
@@ -76,6 +78,7 @@ func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server
 		Box: box, Client: events.SafeHTTPClient(cfg.AllowPrivateWebhooks), AllowInsecure: cfg.AllowPrivateWebhooks})
 	s.ssoRate = NewLimiter(0, 1)
 	s.aiRate = NewLimiter(0.2, 10)
+	s.loginRate, s.loginIPRate = NewLimiter(0.1, 10), NewLimiter(1, 100)
 	ai := *events.SafeHTTPClient(cfg.AllowPrivateWebhooks)
 	ai.Timeout = 28 * time.Second // the longest an admin may allow; each call also carries its own deadline
 	s.aiHTTP = &ai
