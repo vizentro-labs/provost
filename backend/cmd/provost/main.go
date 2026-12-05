@@ -8,6 +8,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -62,6 +63,8 @@ func main() {
 		err = migrate(ctx, cfg, log, os.Args[2:])
 	case "bootstrap":
 		err = bootstrap(ctx, cfg, os.Args[2:])
+	case "set-password":
+		err = setPassword(ctx, cfg, os.Args[2:])
 	case "rekey":
 		err = rekey(ctx, cfg, log)
 	case "seed-demo":
@@ -142,6 +145,10 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 
 	var srvErr error
 	httpDone := make(chan struct{})
+	var empty bool
+	if err := pool.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM workspaces)`).Scan(&empty); err == nil && empty {
+		log.Warn("this server is not set up yet: the first person to open it creates the admin account, so finish setup before others can reach it")
+	}
 	if cfg.Role == "all" || cfg.Role == "api" {
 		apiServer := api.NewServer(cfg, pool, log)
 		go apiServer.RunMonitor(ctx)
@@ -280,6 +287,47 @@ func bootstrapAdmin(ctx context.Context, pool *pgxpool.Pool, slug, wsName, email
 	return nil
 }
 
+// setPassword gives a person a password from the server itself: for a forgotten password, or for an
+// install made before passwords existed. The password is read from PROVOST_NEW_PASSWORD or standard input.
+func setPassword(ctx context.Context, cfg *config.Config, args []string) error {
+	fs := flag.NewFlagSet("set-password", flag.ExitOnError)
+	email := fs.String("email", "", "the person's email (required)")
+	_ = fs.Parse(args)
+	password := os.Getenv("PROVOST_NEW_PASSWORD")
+	if password == "" {
+		fmt.Fprint(os.Stderr, "New password (it is shown as you type): ")
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil && line == "" {
+			return errors.New("no password given")
+		}
+		password = strings.TrimRight(line, "\r\n")
+	}
+	if *email == "" {
+		return errors.New("--email is required")
+	}
+	if why := auth.CheckPasswordRules(password); why != "" {
+		return errors.New("password: " + why)
+	}
+	pool, err := db.Open(ctx, cfg.DatabaseURL, 2, 1)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	tag, err := pool.Exec(ctx, `UPDATE users SET password_hash=$2, updated_at=now() WHERE email=$1 AND kind='human'`, *email, auth.HashPassword(password))
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("no person with email %q", *email)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE api_tokens t SET revoked_at=now() FROM users u
+		WHERE u.id=t.user_id AND u.email=$1 AND t.kind='session' AND t.revoked_at IS NULL`, *email); err != nil {
+		return err
+	}
+	fmt.Println("password set for", *email)
+	return nil
+}
+
 // seedDemo fills an empty workspace with demo data. It never touches a workspace that already has any.
 func seedDemo(ctx context.Context, cfg *config.Config, args []string) error {
 	fs := flag.NewFlagSet("seed-demo", flag.ExitOnError)
@@ -290,6 +338,7 @@ func seedDemo(ctx context.Context, cfg *config.Config, args []string) error {
 	ifEmpty := fs.Bool("if-empty", false, "succeed quietly when the demo data is already there (safe to run on every start)")
 	leadEnv := fs.String("lead-token-env", "", "environment variable holding a sign-in token to give the demo team lead")
 	agentEnv := fs.String("agent-token-env", "", "environment variable holding a sign-in token to give the demo agent")
+	passwordEnv := fs.String("password-env", "", "environment variable holding a password to give the people who got a demo token, and the admin")
 	userEnv := fs.String("user-token-env", "", "environment variable holding a sign-in token to give the demo end user")
 	_ = fs.Parse(args)
 	for _, t := range []struct {
@@ -316,11 +365,28 @@ func seedDemo(ctx context.Context, cfg *config.Config, args []string) error {
 		return err
 	}
 	started := time.Now()
+	// Demo only: the people you can look through get a password for the normal sign-in screen.
+	setDemoPasswords := func() error {
+		password := os.Getenv(*passwordEnv)
+		if *passwordEnv == "" || password == "" {
+			return nil
+		}
+		_, err := pool.Exec(ctx, `UPDATE users u SET password_hash=$1 FROM workspaces w
+			WHERE w.id=u.workspace_id AND w.slug=$2 AND u.password_hash IS NULL AND u.kind='human'
+			AND (u.role='admin' OR u.email = ANY($3))`, auth.HashPassword(password), o.Workspace, []string{demo.LeadEmail, demo.AgentEmail, demo.UserEmail})
+		return err
+	}
 	switch err := demo.Run(ctx, cfg, pool, o); {
 	case errors.Is(err, demo.ErrSeeded) && *ifEmpty:
+		if err := setDemoPasswords(); err != nil {
+			return err
+		}
 		fmt.Println("seed-demo: the demo data is already there, nothing to do")
 		return nil
 	case err != nil:
+		return err
+	}
+	if err := setDemoPasswords(); err != nil {
 		return err
 	}
 	fmt.Printf("seed-demo: done in %s. People to look through: %s (lead), %s (agent), %s (end user)\n",

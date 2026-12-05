@@ -65,7 +65,11 @@ func (s *Server) getMe(w http.ResponseWriter, r *http.Request, p *auth.Principal
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"user": u, "workspace_id": p.WorkspaceID, "scopes": p.Scopes, "teams": teams})
+	var hasPassword bool
+	if err := s.pool.QueryRow(r.Context(), `SELECT password_hash IS NOT NULL FROM users WHERE workspace_id=$1 AND id=$2`, p.WorkspaceID, p.UserID).Scan(&hasPassword); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"user": u, "workspace_id": p.WorkspaceID, "scopes": p.Scopes, "teams": teams, "has_password": hasPassword})
 	return nil
 }
 
@@ -139,10 +143,11 @@ var (
 
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
 	var in struct {
-		Email string `json:"email"`
-		Name  string `json:"name"`
-		Kind  string `json:"kind"`
-		Role  string `json:"role"`
+		Email    string `json:"email"`
+		Name     string `json:"name"`
+		Kind     string `json:"kind"`
+		Role     string `json:"role"`
+		Password string `json:"password"` // optional; without one the person signs in with SSO
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
@@ -167,6 +172,17 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	if !slices.Contains(roles, in.Role) {
 		f["role"] = "must be admin, agent or requester"
 	}
+	var passwordHash *string
+	if in.Password != "" {
+		if why := auth.CheckPasswordRules(in.Password); why != "" {
+			f["password"] = why
+		} else if in.Kind != "human" {
+			f["password"] = "only people can have a password"
+		} else {
+			h := auth.HashPassword(in.Password)
+			passwordHash = &h
+		}
+	}
 	if len(f) > 0 {
 		return httpx.Invalid(f)
 	}
@@ -174,8 +190,8 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	err := db.WithTx(r.Context(), s.pool, func(tx pgx.Tx) error {
 		var err error
 		u, err = scanUser(tx.QueryRow(r.Context(), `
-			INSERT INTO users (id, workspace_id, email, name, kind, role) VALUES ($1,$2,$3,$4,$5,$6)
-			RETURNING `+userCols, uuid.Must(uuid.NewV7()), p.WorkspaceID, in.Email, in.Name, in.Kind, in.Role))
+			INSERT INTO users (id, workspace_id, email, name, kind, role, password_hash) VALUES ($1,$2,$3,$4,$5,$6,$7)
+			RETURNING `+userCols, uuid.Must(uuid.NewV7()), p.WorkspaceID, in.Email, in.Name, in.Kind, in.Role, passwordHash))
 		if err != nil {
 			return err
 		}

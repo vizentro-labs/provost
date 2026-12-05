@@ -30,7 +30,7 @@ export default function Shell() {
       { to: "/admin/teams", label: "Teams", icon: Users, section: "People and access" }, { to: "/admin/people", label: "People", icon: UserCog, section: "People and access" },
       { to: "/admin/roles", label: "Roles", icon: KeyRound, section: "People and access" }, { to: "/admin/sso", label: "Sign-in providers", icon: LogIn, section: "Security" }, { to: "/admin/audit", label: "Audit log", icon: ScrollText, section: "Security" },
       { to: "/admin/notifications", label: "Notifications", icon: Bell, section: "Connections" }, { to: "/admin/ai", label: "AI assistant", icon: Bot, section: "Connections" },
-      { to: "/admin/config", label: "Workspace settings", icon: SlidersHorizontal, section: "Configuration" },
+      { to: "/admin/config", label: "General settings", icon: SlidersHorizontal, section: "Configuration" },
       { to: "/admin/monitoring", label: "Performance", icon: Activity, section: "Monitoring" },
       { to: "/admin/licence", label: "Licence", icon: BadgeCheck, section: "Licence" },
       { to: "/admin/plugins", label: "Plugins", icon: Puzzle, section: "Plugins" },

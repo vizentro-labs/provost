@@ -89,7 +89,7 @@ export default function AdminSso() {
         <Button variant="primary" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />Add provider</Button>
       </PageHeader>
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
-      {q.isSuccess && list.length === 0 && <EmptyState action={<Button onClick={() => setEdit("new")}>Add provider</Button>}>No provider yet. Until you add one, people sign in with an access token.</EmptyState>}
+      {q.isSuccess && list.length === 0 && <EmptyState action={<Button onClick={() => setEdit("new")}>Add provider</Button>}>No provider yet. Until you add one, people sign in with email and password.</EmptyState>}
       {list.length > 0 && (
         <List className="max-w-2xl">
           {list.map((p) => (

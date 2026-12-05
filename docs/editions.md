@@ -10,6 +10,7 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 | Tickets, portal, knowledge base, assets | Custom roles (`custom_roles`) |
 | Forms and automation rules | SCIM user provisioning (`scim`) |
 | API, MCP server, assistant with your own key | Audit export (`audit_export`) |
+| First-run setup and email and password sign-in | |
 | One sign-in provider (OIDC, Azure, Okta, Google or SAML) | Several sign-in providers (`multi_sso`) |
 | SLAs and SLA settings screens, reports, dashboards, approvals | Support, hosting, high availability (services, not code) |
 | Notification channels (Slack, Teams, Discord, email) and signed webhooks | |

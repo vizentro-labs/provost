@@ -25,8 +25,9 @@ docker compose up --build                       # app + Postgres (from the repo 
 
 # or locally against any PostgreSQL 15+
 export PROVOST_DATABASE_URL='postgres://user:pass@localhost:5432/provost?sslmode=disable'
-go run ./cmd/provost bootstrap --email you@example.com   # migrates, creates workspace + admin, prints a token
-go run ./cmd/provost serve                                # :8080
+go run ./cmd/provost serve                                # migrates; open :8080 to create the admin account
+# or, without a browser (prints an API token):
+go run ./cmd/provost bootstrap --email you@example.com
 
 curl -H "Authorization: Bearer $TOKEN" localhost:8080/api/v1/me
 curl -H "Authorization: Bearer $TOKEN" -XPOST localhost:8080/api/v1/tickets \
@@ -183,9 +184,18 @@ enforcing SSO-only (API tokens still work), and Entra's >200-groups overage (use
 
 | Who | How they authenticate |
 |---|---|
-| People | SSO (OIDC or SAML) -> short-lived session token; or a **personal access token** (PAT) |
+| People | **Email and password**, or SSO (OIDC or SAML), giving a short-lived session; **personal access tokens** (PAT) for scripts |
 | Automation (`kind: service`) and AI agents (`kind: agent`) | **Service accounts** with scoped, expiring tokens or **key-pair** login |
 | IdP provisioning | A token holding only the `scim` scope |
+
+**First run.** On an empty database the console offers setup (`POST /api/v1/setup`): organisation, name, email and password
+create the first admin. It stops working as soon as anything exists. Until then anyone who can reach the server can claim it,
+so finish setup before exposing it, or create the admin from the server first with `provost bootstrap`.
+
+**Passwords** are at least 12 characters, stored as Argon2id hashes. Sign-in allows 10 quick tries per address and account,
+then one every 10 seconds (per replica). Admins set or reset them under People; people change their own from the account
+menu; `provost set-password --email you@example.com` works from the server when no admin can get in. SSO enforcement
+(below) applies to passwords exactly as it does to personal access tokens. There is no multi-factor sign-in yet: use SSO for that.
 
 **Service accounts / agents** (`/api/v1/service-accounts`, admin): a non-human user with a role, a description and an
 accountable human `owner_id` (defaults to the creator). They never sign in through SSO or SCIM, and appear in the audit log
@@ -255,7 +265,7 @@ cannot execute. Requesters see only their own tickets' non-internal files. There
 ## Enterprise controls
 
 - **SSO enforcement** (`PATCH /api/v1/workspace {"sso_enforcement": "off|members|all"}`, admin). `members`: humans who are not admins can no longer
-  use personal access tokens and must sign in through SSO; admins keep PATs as break-glass access if the IdP is down. `all`: every human, admins
+  use personal access tokens or passwords and must sign in through SSO; admins keep PATs as break-glass access if the IdP is down. `all`: every human, admins
   included. Service accounts, agents and SCIM tokens are never affected. Safeguards: an active SSO provider must exist, and `all` cannot be set from a
   human's own PAT (it would revoke the token making the call). Enforcement applies on the next request.
 - **Sessions**: `GET /sessions` lists your sign-in sessions, `POST /auth/logout` ends the current one, `DELETE /sessions` logs out everywhere.

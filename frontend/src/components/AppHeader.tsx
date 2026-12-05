@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronRight, Menu, X, LogOut, Bell, Search, type LucideIcon } from "lucide-react";
+import { ChevronRight, Menu, X, LogOut, Bell, Search, Lock, type LucideIcon } from "lucide-react";
+import { PasswordDialog } from "@/components/PasswordDialog";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/Logo";
@@ -29,6 +30,7 @@ export function AppHeader({ groups, pending = 0 }: { groups: Group[]; pending?: 
   const [menu, setMenu] = useState<string | null>(null);
   const [hot, setHot] = useState<string>(groups[0]?.id ?? "");
   const [profile, setProfile] = useState(false);
+  const [changing, setChanging] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!profile) return;
@@ -125,12 +127,14 @@ export function AppHeader({ groups, pending = 0 }: { groups: Group[]; pending?: 
               <div role="menu" className="slide-in absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl bg-white p-1.5 text-ink shadow-2xl ring-1 ring-black/5">
                 <div className="flex items-center gap-3 px-2.5 py-2"><Avatar name={who} /><div className="min-w-0"><p className="truncate font-semibold">{me?.user?.name || who}</p><p className="truncate text-sm text-mute">{me?.user?.email}</p></div></div>
                 <NavLink role="menuitem" to={isRequesterView ? "/portal/alerts" : "/settings/alerts"} className="flex h-10 w-full items-center gap-3 rounded-lg border-t border-line px-2.5 text-sm font-medium hover:bg-paper"><Bell size={16} className="text-mute" aria-hidden />Email alerts</NavLink>
+                {me?.has_password && <button role="menuitem" onClick={() => { setProfile(false); setChanging(true); }} className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 text-sm font-medium hover:bg-paper"><Lock size={16} className="text-mute" aria-hidden />Change password</button>}
                 <button role="menuitem" onClick={signOut} className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 text-sm font-medium hover:bg-paper"><LogOut size={16} className="text-mute" aria-hidden />Sign out</button>
               </div>
             )}
           </div>
         </div>
       </header>
+      {changing && <PasswordDialog onClose={() => setChanging(false)} />}
       <Command.Dialog open={open} onOpenChange={setOpen} label="Jump to" overlayClassName="fixed inset-0 z-40 bg-ink/30 backdrop-blur-sm" className="fixed left-1/2 top-[14%] z-50 w-[min(92vw,42rem)] -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-2xl">
         <Command.Input placeholder="Jump to…" className="w-full border-b border-line px-5 py-4 text-lg outline-none placeholder:text-mute" />
         <Command.List className="max-h-[min(60vh,28rem)] overflow-y-auto p-2.5">
