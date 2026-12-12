@@ -7,15 +7,15 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 
 | Free (AGPL, self-host or hosted) | Paid |
 |---|---|
-| Tickets, portal, knowledge base, assets | Custom roles (`custom_roles`) |
+| Tickets, portal, knowledge base, assets (register, relationships, CSV import, impact) | Custom roles (`custom_roles`) |
 | Forms and automation rules | SCIM user provisioning (`scim`) |
 | API, MCP server, assistant with your own key | Audit export (`audit_export`) |
 | First-run setup and email and password sign-in | |
 | One sign-in provider (OIDC, Azure, Okta, Google or SAML) | Several sign-in providers (`multi_sso`) |
-| SLAs and SLA settings screens, reports, dashboards, approvals | Support, hosting, high availability (services, not code) |
+| SLAs and SLA settings screens, reports, dashboards, approvals (change approval and approvals requested on any ticket) | Support, hosting, high availability (services, not code) |
 | Notification channels (Slack, Teams, Discord, email) and signed webhooks | |
 | AI assistant with your own key, set by an admin, with its response time limit | |
-| Admin sections: workspace settings, audit log (viewing), performance monitoring, licence status, connections, plugins page | |
+| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status, connections, plugins page | |
 
 How it is enforced
 - **Hosted service (not running yet):** plan tiers decide who gets the paid features; no key needed.
