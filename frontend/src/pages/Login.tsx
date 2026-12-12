@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
+import { AgentMascot } from "@/components/AgentMascot";
 import { useNavigate } from "react-router-dom";
-import { KeyRound } from "lucide-react";
+import { Check, KeyRound } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { takeDestination } from "@/lib/redirect";
@@ -40,28 +41,85 @@ export default function Login() {
   }, []);
 
   return (
-    <main className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_30rem]">
-      <section className="on-navy surface-navy hidden flex-col justify-between relative overflow-hidden p-12 text-white lg:flex">
-        <svg aria-hidden viewBox="0 0 400 400" className="pointer-events-none absolute -right-24 -top-24 h-[34rem] w-[34rem] text-white/[0.07]" fill="none" stroke="currentColor" strokeWidth="1.5">
-          {[190, 150, 110, 70].map((r, i) => <circle key={r} cx="200" cy="200" r={r} strokeDasharray={i % 2 ? "2 7" : undefined} />)}
-          <circle cx="200" cy="200" r="14" fill="currentColor" stroke="none" />
-        </svg>
-        <div className="relative flex items-center gap-2"><Logo className="h-7 w-7 text-white" /><span className="display text-lg font-semibold tracking-wide">Provost</span></div>
-        <div className="relative">
-          <p className="display max-w-md text-4xl font-semibold leading-tight text-balance">Every ticket, with the clock and the context beside it.</p>
+    <main className="flex min-h-full flex-col bg-navy lg:grid lg:grid-cols-[minmax(0,1fr)_32rem] lg:bg-paper">
+      {/* Small screens: a navy band where the agent says the line, and the form on a white sheet over it. */}
+      <section className="on-navy relative overflow-hidden bg-navy px-8 pb-16 pt-8 text-white sm:px-14 lg:hidden">
+        <Dots />
+        <div className="relative flex items-center gap-2"><Logo className="h-6 w-6 text-white" /><span className="text-[15px] font-bold">Provost</span></div>
+        <div className="relative mt-8 flex items-center gap-4">
+          <AgentMascot still onNavy className="h-28 w-auto" />
+          <Bubble big>The service desk for the agentic era.</Bubble>
         </div>
       </section>
-      <section className="flex flex-col justify-center gap-6 p-8 sm:p-12">
-        <div className="flex items-center gap-2 lg:hidden"><Logo className="h-7 w-7 text-navy" /><span className="display text-lg font-semibold">Provost</span></div>
-        {!status ? <Loading /> : status.setup_required ? <Setup onDone={enter} /> : <SignIn providers={status.providers} onDone={enter} />}
-        {err && <p role="alert" className="text-sm text-red">{err}</p>}
+      {/* Large screens: the agent, talking. */}
+      <section className="on-navy relative hidden flex-col justify-between overflow-hidden bg-navy p-10 text-white lg:flex">
+        <Dots />
+        <div className="relative flex items-center gap-2"><Logo className="h-6 w-6 text-white" /><span className="text-[15px] font-bold">Provost</span></div>
+        <div className="relative flex items-center gap-8 xl:gap-10">
+          <AgentMascot still onNavy className="h-56 w-auto xl:h-72" />
+          <div className="flex w-[21rem] flex-col gap-6 xl:w-[23rem]">
+            <Bubble big>The service desk for the agentic era.</Bubble>
+            <SampleTrail />
+          </div>
+        </div>
+        <p className="relative text-xs text-navy-ink">Open-core service desk. Your data stays on your servers.</p>
+      </section>
+      <section className="relative -mt-6 flex flex-1 flex-col rounded-t-2xl bg-white px-8 py-10 sm:px-14 lg:mt-0 lg:justify-center lg:rounded-none lg:py-12">
+        <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
+          {!status ? <Loading /> : status.setup_required ? <Setup onDone={enter} /> : <SignIn providers={status.providers} onDone={enter} />}
+          {err && <p role="alert" className="text-sm text-red">{err}</p>}
+        </div>
       </section>
     </main>
   );
 }
 
+/** The texture behind the navy: a faint field of dots. Flat and still. */
+function Dots() {
+  const id = useId();
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
+      <defs><pattern id={id} width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="rgb(255 255 255 / 0.07)" /></pattern></defs>
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+/**
+ * A made-up ticket under the line, told as its trail rather than a card: what happened, when, ending with the agent
+ * resolving it. A thin line joins the steps; only the last one is coloured.
+ */
+function SampleTrail() {
+  const steps = [
+    { at: "09:12", text: <><span className="font-semibold text-white">INC-001042</span> VPN drops every ten minutes</> },
+    { at: "09:13", text: "The agent checks the VPN gateway logs" },
+    { at: "09:16", text: <span className="font-semibold text-white">Resolved by the Provost agent</span>, done: true },
+  ];
+  return (
+    <ol aria-hidden className="relative ml-1 flex flex-col gap-3 text-[13px] text-navy-ink">
+      <span className="absolute bottom-2 left-[5px] top-2 w-px bg-navy-ink/40" />
+      {steps.map((s) => (
+        <li key={s.at} className="relative flex items-center gap-3">
+          {s.done
+            ? <span className="grid h-[11px] w-[11px] shrink-0 place-items-center rounded-full bg-green"><Check size={8} strokeWidth={4} className="text-white" /></span>
+            : <span className="h-[11px] w-[11px] shrink-0 rounded-full border-2 border-navy-ink bg-navy" />}
+          <span className="w-10 shrink-0 tabular-nums">{s.at}</span>
+          <span className="min-w-0">{s.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** One thing the agent says: a white speech bubble whose tail points back at the agent. */
+function Bubble({ big, children }: { big?: boolean; children: ReactNode }) {
+  return (
+    <p className={`rounded-2xl rounded-bl-sm bg-white text-ink ${big ? "px-5 py-4 text-xl font-bold leading-tight text-balance xl:text-2xl" : "px-4 py-2.5 text-[14px]"}`}>{children}</p>
+  );
+}
+
 function Heading({ title, children }: { title: string; children?: ReactNode }) {
-  return <div><h1 className="text-2xl font-semibold">{title}</h1>{children && <p className="mt-1 text-mute">{children}</p>}</div>;
+  return <div><h1 className="text-lg font-bold">{title}</h1>{children && <p className="mt-1 text-mute">{children}</p>}</div>;
 }
 
 // Submits a form, keeping the server's message for each field beside that field.

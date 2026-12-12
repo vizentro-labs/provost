@@ -17,7 +17,8 @@ export async function api<T = any>(path: string, o: Opts = {}): Promise<T> {
   const res = await fetch(path, {
     method: o.method ?? "GET",
     headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...(o.body && !(o.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...o.headers },
-    body: o.body ? (o.body instanceof FormData ? o.body : JSON.stringify(o.body)) : undefined,
+    // FormData and plain text (a CSV, say) go as they are; anything else as JSON.
+    body: o.body ? (o.body instanceof FormData || typeof o.body === "string" ? o.body : JSON.stringify(o.body)) : undefined,
   });
   if (res.status === 204) return null as T;
   const text = await res.text();

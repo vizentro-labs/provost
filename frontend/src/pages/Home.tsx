@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Home as HomeIcon, Pencil, Plus, Share2, Trash2 } from "lucide-react";
@@ -66,10 +67,12 @@ export default function Home() {
   const move = (i: number, d: -1 | 1) => { const a = [...widgets]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j]!, a[i]!]; commit(a); };
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="display mr-auto text-2xl font-semibold">{current?.name ?? builtIn?.name}</h1>
-        <Select className={selectCls} value={pick} onChange={(e) => select(e.target.value)} aria-label="Dashboard">
+    <div className="mx-auto max-w-7xl px-6 py-6">
+      {list.isPending ? (
+        <div className="mb-6 flex h-8 items-center gap-3" aria-hidden><Skeleton className="mr-auto h-5 w-48" /><Skeleton className="h-8 w-44" /><Skeleton className="h-8 w-32" /></div>
+      ) : <div className="mb-6 flex flex-wrap items-center gap-3">
+        <h1 className="display mr-auto text-lg font-bold">{current?.name ?? builtIn?.name}</h1>
+        <Select searchable className={selectCls} value={pick} onChange={(e) => select(e.target.value)} aria-label="Dashboard">
           <optgroup label="Ready made">{BUILT_INS.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</optgroup>
           {dashboards.length > 0 && <optgroup label="Saved">{dashboards.map((d) => <option key={d.id} value={d.id}>{d.name}{!d.mine ? ` · ${d.owner_name}` : ""}</option>)}</optgroup>}
         </Select>
@@ -85,26 +88,26 @@ export default function Home() {
           <Button onClick={() => { setEditing(false); setDraft(null); }}>Cancel</Button>
           <Button variant="primary" onClick={finish} disabled={save.isPending}>Save dashboard</Button>
         </>}
-      </div>
+      </div>}
       {current && !current.mine && <p className="-mt-3 mb-5 text-sm text-mute">Shared by {current.owner_name}. Numbers show the tickets <em>you</em> can see.</p>}
 
       {list.isError && <p className="mb-4 text-sm text-red">{(list.error as Error).message}</p>}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {list.isPending ? <Loading shape="dashboard" label="Loading dashboard…" /> : <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {widgets.map((w, i) => (
-          <WidgetCard key={w.id} w={w} editing={editing} onEdit={() => setWidget({ at: i, w })} onRemove={() => commit(widgets.filter((_, j) => j !== i))} onMove={(d) => move(i, d)} />
+          <WidgetCard key={w.id} index={i} w={w} editing={editing} onEdit={() => setWidget({ at: i, w })} onRemove={() => commit(widgets.filter((_, j) => j !== i))} onMove={(d) => move(i, d)} />
         ))}
         {editing && (
-          <button onClick={() => setWidget({ at: null })} className="flex min-h-32 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-navy/30 text-sm font-semibold text-navy hover:bg-tint">
+          <button onClick={() => setWidget({ at: null })} className="flex min-h-32 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-navy/30 text-sm font-semibold text-navy hover:bg-tint">
             <Plus size={16} aria-hidden />Add widget
           </button>
         )}
-      </div>
+      </div>}
       {editing && current && (
         <div className="mt-8 flex justify-end">
           <Button variant="danger" onClick={() => { if (confirm(`Delete “${current.name}”? This cannot be undone.`)) remove.mutate(); }}><Trash2 size={15} aria-hidden />Delete dashboard</Button>
         </div>
       )}
-      {widgets.length === 0 && !editing && <p className="text-mute">This dashboard is empty. {mine && "Choose Edit to add widgets."}</p>}
+      {!list.isPending && widgets.length === 0 && !editing && <p className="text-mute">This dashboard is empty. {mine && "Choose Edit to add widgets."}</p>}
 
       {widget && <WidgetEditor initial={widget.w} onClose={() => setWidget(null)} onSave={(w) => { commit(widget.at == null ? [...widgets, w] : widgets.map((x, i) => (i === widget.at ? w : x))); setWidget(null); }} />}
       {naming && <NameDialog onClose={() => setNaming(null)} busy={create.isPending} widgetsFrom={builtIn?.name} onCreate={(name) => create.mutate({ name, widgets: widgets.map((w) => ({ ...w })) })} />}
@@ -149,7 +152,7 @@ function ShareDialog({ d, onSave, onClose, error }: { d: Shared; onSave: (b: { v
           ))}
         </fieldset>
         {vis === "team" && (
-          <Select className={`${selectCls} mt-3`} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>
+          <Select searchable className={`${selectCls} mt-3`} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>
         )}
         <p className="mt-3 text-sm text-mute">People who open a shared dashboard still only see the tickets their own access allows.</p>
         {error && <p className="mt-2 text-sm text-red">{error.message}</p>}

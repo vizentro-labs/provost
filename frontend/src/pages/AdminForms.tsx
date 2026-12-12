@@ -47,14 +47,14 @@ export function FormsList() {
   const teamName = (id: string | null) => teams.data?.data.find((t) => t.id === id)?.name;
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="Forms and routing" />
 
       <section className="mb-10 max-w-2xl">
         <h2 className="text-lg font-semibold">Default service desk</h2>
         <p className="mb-3 mt-1 text-mute">Tickets that no form, configuration item or rule sends elsewhere land with this team, so nothing sits without an owner.</p>
         <label htmlFor="desk" className="sr-only">Default service desk team</label>
-        <Select id="desk" value={ws.data?.default_team_id ?? ""} onChange={(e) => setDesk.mutate(e.target.value)} className="h-9 min-w-56 rounded-lg border border-line bg-white px-3 text-sm focus-visible:border-blue">
+        <Select searchable id="desk" value={ws.data?.default_team_id ?? ""} onChange={(e) => setDesk.mutate(e.target.value)} className="h-9 min-w-56 rounded-lg border border-line bg-white px-3 text-sm focus-visible:border-blue">
           <option value="">No default team</option>
           {teams.data?.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </Select>
@@ -157,9 +157,9 @@ export function FormEditor() {
   const label = "mb-1.5 block text-sm font-medium";
   const select = "h-9 w-full rounded-lg border border-line bg-white px-3 text-sm focus-visible:border-blue";
   return (
-    <div className="mx-auto max-w-[80rem] px-6 py-8">
+    <div className="mx-auto max-w-[80rem] px-6 py-6">
       <Link to="/admin/forms" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-mute hover:text-ink"><ArrowLeft size={15} aria-hidden />Forms and routing</Link>
-      <h1 className="mb-8 text-2xl font-semibold">{isNew ? "New form" : f.name || "Edit form"}</h1>
+      <h1 className="mb-8 text-lg font-bold">{isNew ? "New form" : f.name || "Edit form"}</h1>
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
       <form className="flex min-w-0 flex-col gap-8" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <section className="flex flex-col gap-4">
@@ -187,7 +187,7 @@ export function FormEditor() {
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">Where it goes</h2>
           <div><label htmlFor="team" className={label}>Team</label>
-            <Select id="team" className={select} value={f.team_id ?? ""} onChange={(e) => set({ team_id: e.target.value || null })}>
+            <Select searchable id="team" className={select} value={f.team_id ?? ""} onChange={(e) => set({ team_id: e.target.value || null })}>
               <option value="">Default service desk</option>{teams.data?.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label htmlFor="imp" className={label}>Impact</label><Select id="imp" className={select} value={f.impact ?? ""} onChange={(e) => set({ impact: e.target.value ? Number(e.target.value) : null })}>{LEVELS.map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}</Select></div>

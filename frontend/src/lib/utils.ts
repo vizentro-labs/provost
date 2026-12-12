@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 export const cn = (...i: ClassValue[]) => twMerge(clsx(i));
-export const when = (s?: string | null) => (s ? new Date(s).toLocaleString() : "");
+export const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: "numeric", month: "short", year: new Date(s).getFullYear() === new Date().getFullYear() ? undefined : "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 export function ago(s?: string | null) {
   if (!s) return "";
   const m = Math.round((Date.now() - new Date(s).getTime()) / 60000);

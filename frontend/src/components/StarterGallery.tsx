@@ -21,7 +21,7 @@ function Preview({ s, onClose, onEnable }: { s: Starter; onClose: () => void; on
       <DialogContent title={s.name} className="top-[6%] max-h-[88vh] w-[min(94vw,34rem)] overflow-y-auto">
         <p className="mb-1 text-mute">{s.description}</p>
         <p className="mb-4 text-sm text-mute">This is how the form looks to the person asking. Nothing here is saved.</p>
-        <div className="space-y-4 rounded-xl border border-line bg-paper/50 p-4" aria-label="Form preview">
+        <div className="space-y-4 rounded-lg border border-line bg-paper/50 p-4" aria-label="Form preview">
           {s.fields.map((f) => (
             <div key={f.key}>
               <p className="mb-1 font-medium">{f.label}{!s.required.includes(f.key) && <span className="font-normal text-mute"> (optional)</span>}</p>
@@ -49,7 +49,7 @@ function EnableDialog({ s, onClose, onDone }: { s: Starter; onClose: () => void;
       <DialogContent title={`Switch on “${s.name}”`}>
         <p className="mb-4 text-mute">It becomes a normal form people can find under Choose an item, and the assistant can use it. You can edit it any time under Forms and routing.</p>
         <label className="block text-sm font-semibold">Where do these tickets go?
-          <Select className={`${selectCls} mt-1 block w-full font-normal`} value={team} onChange={(e) => setTeam(e.target.value)}>
+          <Select searchable className={`${selectCls} mt-1 block w-full font-normal`} value={team} onChange={(e) => setTeam(e.target.value)}>
             <option value="">The default service desk</option>{teams.data?.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>
         </label>
@@ -75,7 +75,7 @@ export function StarterGallery({ title, intro }: { title: string; intro: string 
   });
   const left = STARTERS.filter((s) => !on.has(s.slug)).length;
   return (
-    <section aria-labelledby="starters" className="rounded-2xl border border-dashed border-navy/30 bg-paper/40 p-5">
+    <section aria-labelledby="starters" className="rounded-xl border border-dashed border-navy/30 bg-paper/40 p-5">
       <div className="mb-1 flex flex-wrap items-center gap-3">
         <h2 id="starters" className="text-lg font-semibold">{title}</h2>
         {left > 0 && <Button size="sm" className="ml-auto" onClick={() => all.mutate()} disabled={all.isPending}><Plus size={14} aria-hidden />Switch on all {left}</Button>}
@@ -86,7 +86,7 @@ export function StarterGallery({ title, intro }: { title: string; intro: string 
           const I = ICON[s.kind];
           const live = on.has(s.slug);
           return (
-            <li key={s.slug} className="flex flex-col rounded-xl border border-line bg-white p-4">
+            <li key={s.slug} className="flex flex-col rounded-lg border border-line bg-white p-4">
               <div className="flex items-start gap-3"><I size={17} className="mt-1 shrink-0 text-navy" aria-hidden /><div className="min-w-0"><p className="font-semibold">{s.name}</p><p className="text-mute">{s.description}</p></div></div>
               <p className="mt-2 text-sm text-mute">{s.fields.length} question{s.fields.length === 1 ? "" : "s"} · {s.kind === "incident" ? "Incident" : "Request"}</p>
               <div className="mt-3 flex items-center gap-2">

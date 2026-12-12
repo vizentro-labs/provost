@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loading } from "@/components/ui/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -96,7 +97,7 @@ function PolicyForm({ initial, calendars, onDone }: { initial: Policy; calendars
         <Duration label="Resolution within" value={reso} onChange={setReso} />
       </div>
       <label className="flex flex-col gap-1 text-sm font-semibold">Counts time
-        <Select value={p.calendar_id ?? ""} onChange={(e) => setP({ ...p, calendar_id: e.target.value || null })} className={`${selectCls} w-full`}>
+        <Select searchable value={p.calendar_id ?? ""} onChange={(e) => setP({ ...p, calendar_id: e.target.value || null })} className={`${selectCls} w-full`}>
           <option value="">Around the clock</option>
           {calendars.map((c) => <option key={c.id} value={c.id}>During {c.name}</option>)}
         </Select>
@@ -141,7 +142,7 @@ function CalendarForm({ onDone }: { onDone: () => void }) {
       </label>
       <div className="space-y-4">
         {windows.map((w, i) => (
-          <div key={i} className="space-y-2 rounded-xl border border-line p-3">
+          <div key={i} className="space-y-2 rounded-lg border border-line p-3">
             <Checks legend="Days" options={DAYS} value={w.days} onChange={(days) => set(i, { days })} />
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-sm font-semibold">From<Input type="time" value={w.start} onChange={(e) => set(i, { start: e.target.value })} required className="mt-1 w-32" /></label>
@@ -180,12 +181,13 @@ export default function AdminSla() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="SLA targets" description="Say how quickly each kind of ticket must get a first answer and be resolved. The clock stops while a ticket is pending, and warns the team at three quarters.">
         <Button variant="primary" onClick={() => setEditing(blank)}><Plus size={15} aria-hidden />New target</Button>
       </PageHeader>
 
       {policies.isError && <p role="alert" className="text-sm text-red">{policies.error.message}</p>}
+      {policies.isPending && <Loading shape="list" label="Loading targets…" />}
       {policies.data?.data.length === 0 && <EmptyState action={<Button onClick={() => setEditing(blank)}>New target</Button>}>No targets yet, so tickets have no deadline. Create one to start the clock.</EmptyState>}
       {!!policies.data?.data.length && (
         <List>

@@ -40,7 +40,7 @@ export default function AdminAudit() {
     a.click(); URL.revokeObjectURL(url);
   };
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="Audit log" description="Every change to settings, people, roles and tickets, with who made it. Newest first. Exporting needs a licence; reading does not.">
         <Button onClick={download}><Download size={15} aria-hidden />Export</Button>
       </PageHeader>
@@ -65,7 +65,7 @@ export default function AdminAudit() {
             </tbody>
           </Table>
       )}
-      {q.hasNextPage && <Button className="mt-4" onClick={() => q.fetchNextPage()} busy={q.isFetchingNextPage}>{q.isFetchingNextPage ? "Loading…" : "Show more"}</Button>}
+      {q.hasNextPage && rows.length > 0 && <Button className="mt-4" onClick={() => q.fetchNextPage()} busy={q.isFetchingNextPage}>{q.isFetchingNextPage ? "Loading…" : "Show more"}</Button>}
     </div>
   );
 }

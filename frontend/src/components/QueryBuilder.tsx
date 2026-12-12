@@ -23,7 +23,7 @@ function MultiPick({ options, value, onChange, label }: { options: { id: string;
       <summary className={cn(selectCls, "flex min-w-40 max-w-64 cursor-pointer list-none items-center truncate")} aria-label={label}>
         <span className="truncate">{chosen.length ? chosen.join(", ") : <span className="text-mute">Choose…</span>}</span>
       </summary>
-      <div className="absolute left-0 z-20 mt-1 max-h-60 w-60 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-xl">
+      <div className="absolute left-0 z-20 mt-1 max-h-60 w-60 overflow-y-auto rounded-lg border border-line bg-white p-1.5 shadow-xl">
         {options.map((o) => (
           <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-paper">
             <Checkbox checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />

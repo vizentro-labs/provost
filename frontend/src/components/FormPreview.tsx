@@ -20,15 +20,15 @@ export function FormPreview({ form, fields, canRaiseForOthers }: { form: Partial
   const hidden = !form.active || !form.requester_visible;
 
   return (
-    <aside aria-labelledby="preview-heading" className="min-w-0 rounded-2xl bg-paper p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
+    <aside aria-labelledby="preview-heading" className="min-w-0 rounded-xl bg-paper p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
       {/* No wider than the real form page, so what is seen here is what people get. */}
       <div className="mx-auto max-w-[46rem]">
       <h2 id="preview-heading" className="text-sm font-semibold text-mute">Preview: try it, nothing is sent</h2>
       {hidden && <p className="mt-1 text-sm text-amber">People can’t open this yet: it is {!form.active ? "switched off" : "not shown in the portal"}.</p>}
-      <p className="mt-4 break-words text-2xl font-semibold">{form.name?.trim() || "Untitled form"}</p>
+      <p className="mt-4 break-words text-lg font-bold">{form.name?.trim() || "Untitled form"}</p>
       {form.description && <p className="mt-1 break-words text-mute">{form.description}</p>}
 
-      <div aria-label="Form preview" className="mt-5 flex min-w-0 flex-col gap-5 rounded-xl border border-line bg-white p-5 sm:p-6">
+      <div aria-label="Form preview" className="mt-5 flex min-w-0 flex-col gap-5 rounded-lg border border-line bg-white p-5 sm:p-6">
         <FormBlocks idPrefix="preview" blocks={blocks} page={current} fields={fields}
           // Nothing leaves the browser from a preview.
           upload={async (f) => ({ id: crypto.randomUUID(), filename: f.name, size_bytes: f.size })} required={new Set(form.form_required ?? [])}

@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 // Articles are written by staff but read by everyone, so: no raw HTML (react-markdown drops it), unsafe URLs are
 // stripped, links open in a new tab, and images become links (the console only loads its own files).
 const parts: Components = {
-  h1: (p) => <h2 className="mb-3 mt-8 text-2xl font-semibold first:mt-0" {...p} />,
+  h1: (p) => <h2 className="mb-3 mt-8 text-lg font-bold first:mt-0" {...p} />,
   h2: (p) => <h2 className="mb-3 mt-8 text-xl font-semibold first:mt-0" {...p} />,
   h3: (p) => <h3 className="mb-2 mt-6 text-lg font-semibold first:mt-0" {...p} />,
   h4: (p) => <h4 className="mb-2 mt-5 font-semibold first:mt-0" {...p} />,

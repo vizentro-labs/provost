@@ -9,5 +9,5 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
   build: { assetsInlineLimit: 0, outDir: "../backend/internal/ui/static", emptyOutDir: true },
-  server: { proxy: { "/api": "http://localhost:8080", "^/oauth/(?!consent)": "http://localhost:8080" } },
+  server: { proxy: { "/api": "http://127.0.0.1:8080", "^/oauth/(?!consent)": "http://127.0.0.1:8080" } },
 });
