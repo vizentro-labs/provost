@@ -69,6 +69,7 @@ jobs:
           helm template r $c --set database.url=postgres://x --set topology=split --set ingress.enabled=true --set api.autoscaling.enabled=true > /dev/null
           helm template r $c --set postgresql.enabled=true --set postgresql.password=pw > /dev/null
           helm template r $c -f $c/values-production.example.yaml > /dev/null
+          helm template r $c -f $c/values-evaluation.example.yaml --set postgresql.password=pw --set secrets.SECRET_KEY=0123456789abcdef01234567 > /dev/null
 
   vulncheck:
     runs-on: ubuntu-latest

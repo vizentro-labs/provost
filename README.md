@@ -87,6 +87,20 @@ Open <http://localhost:8080/>. The first visit asks you to create the admin acco
 - Data lives in the `pgdata` volume. `docker compose down` keeps it; `docker compose down -v` deletes it.
 - Email, single sign-on, retention, AI and the other settings are environment variables or admin screens: see [`backend/README.md`](backend/README.md).
 
+### Kubernetes
+
+A Helm chart is in [`backend/deploy/helm/provost`](backend/deploy/helm/provost). It uses the published image, `ghcr.io/vizentro-labs/provost`. To try it with a bundled database:
+
+```bash
+helm install provost backend/deploy/helm/provost -n provost --create-namespace \
+  -f backend/deploy/helm/provost/values-evaluation.example.yaml \
+  --set postgresql.password="$(openssl rand -hex 16)" \
+  --set secrets.SECRET_KEY="$(openssl rand -base64 32)"
+kubectl -n provost port-forward svc/provost 8080:80
+```
+
+For production, start from [`values-production.example.yaml`](backend/deploy/helm/provost/values-production.example.yaml). The [chart README](backend/deploy/helm/provost/README.md) covers both and the main values.
+
 ## Demo data
 
 A second stack loads a made-up company, Harborline Logistics: about 165 people in six teams, around 900 tickets with conversations and SLA results, changes waiting for approval, forms, articles, assets, dashboards and rules.

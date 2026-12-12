@@ -345,12 +345,12 @@ token to a trusted IdP integration. Not implemented: bulk, sort, ETags, enterpri
 
   First admin: set `bootstrap.enabled=true` and `bootstrap.email`, ideally with `bootstrap.tokenSecret` (a Secret holding the admin
   token); a post-install Job runs `provost bootstrap --if-empty`, which does nothing once an admin exists. `--token-env VAR` installs
-  an operator-supplied token instead of printing a generated one. Tagging `v*` publishes `ghcr.io/<owner>/provost` (workflow `image.yml`, untested).
+  an operator-supplied token instead of printing a generated one. Tagging `v*` publishes `ghcr.io/vizentro-labs/provost` (workflow `image.yml`). See `deploy/helm/provost/README.md` and `values-evaluation.example.yaml` for a quick install.
 
   Production: external PostgreSQL via `database.existingSecret`, `topology: split`, ingress, autoscaling; see
   `values-production.example.yaml`. Migrations run at pod start under a Postgres lock (`migrations.mode: auto`) or as a Helm hook
   (`hook`, needs a pre-existing database Secret). Pods run non-root with a read-only filesystem. The chart is linted and rendered
-  in CI but has not been installed on a real cluster, and no container image is published yet.
+  in CI but has not been installed on a real cluster yet.
 
 ## Measured (4 shared vCPU box, Postgres untuned: 128 MB shared_buffers, fsync on)
 

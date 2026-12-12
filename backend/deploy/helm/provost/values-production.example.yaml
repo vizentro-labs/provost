@@ -6,9 +6,11 @@
 #   kubectl -n provost create secret generic provost-app --from-literal=PROVOST_SECRET_KEY="$(openssl rand -base64 32)" \
 #       --from-literal=PROVOST_SMTP_PASSWORD='...'
 
-image:
-  repository: registry.example.com/provost
-  tag: "1.0.0"
+# The image defaults to ghcr.io/vizentro-labs/provost at the chart's appVersion. Pin it, or point
+# at your own mirror:
+# image:
+#   repository: ghcr.io/vizentro-labs/provost
+#   tag: "0.2.0"
 
 topology: split
 api:
