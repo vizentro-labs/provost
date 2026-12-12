@@ -44,7 +44,7 @@ export function TeamsPage() {
     onSuccess: (_d, t) => { toast(`Deleted ${t.name}`); setOpen(null); qc.invalidateQueries({ queryKey: ["teams"] }); },
   });
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="Teams" description="Teams are the groups that own work. Members of a team see its tickets, and dashboards can be shared with it. Staff whose role does not include “see every team’s tickets” only see their own teams’ work." />
       <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate(); }} className="mb-6 flex max-w-md gap-2">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New team name, e.g. Network" aria-label="New team name" />
@@ -87,7 +87,7 @@ function Members({ team, people, onDelete }: { team: Team; people: User[]; onDel
         {ids.size === 0 && !m.isPending && <p className="text-sm text-mute">No members yet.</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Select className={selectCls} value="" onChange={(e) => e.target.value && add.mutate(e.target.value)} aria-label="Add a member">
+        <Select searchable className={selectCls} value="" onChange={(e) => e.target.value && add.mutate(e.target.value)} aria-label="Add a member">
           <option value="">Add a member…</option>{staff.filter((p) => !ids.has(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name || p.email}{p.kind !== "human" ? " (AI agent)" : ""}</option>)}
         </Select>
         <Button variant="danger" size="sm" className="ml-auto" onClick={onDelete}><Trash2 size={14} aria-hidden />Delete team</Button>
@@ -116,7 +116,7 @@ export function PeoplePage() {
     else patch.mutate({ id: u.id, body: { role: v, custom_role_id: null } });
   };
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="People">
         <Button variant="primary" onClick={() => setAdding(true)}><UserPlus size={15} aria-hidden />Add person</Button>
       </PageHeader>
@@ -127,7 +127,7 @@ export function PeoplePage() {
               <tr key={u.id}>
                 <Td><div className="flex items-center gap-2.5"><Avatar name={u.name || u.email} /><div><p className="font-semibold">{u.name || u.email}{u.kind !== "human" && <Tag className="ml-2">AI agent</Tag>}</p><p className="text-mute">{u.email}</p></div></div></Td>
                 <Td>
-                  <Select className={selectCls} aria-label={`Access for ${u.name || u.email}`} value={u.custom_role_id ? `custom:${u.custom_role_id}` : u.role} onChange={(e) => choose(u, e.target.value)}>
+                  <Select searchable className={selectCls} aria-label={`Access for ${u.name || u.email}`} value={u.custom_role_id ? `custom:${u.custom_role_id}` : u.role} onChange={(e) => choose(u, e.target.value)}>
                     <option value="requester">Requester (portal only)</option><option value="agent">Support (everything except admin)</option><option value="admin">Admin</option>
                     {roles.data?.data.map((r) => <option key={r.id} value={`custom:${r.id}`}>{r.name} (custom)</option>)}
                   </Select>
@@ -199,16 +199,16 @@ export function RolesPage() {
   const del = useMutation({ mutationFn: (r: Role) => api(`/api/v1/roles/${r.id}`, { method: "DELETE" }), onSuccess: () => { toast("Role deleted"); qc.invalidateQueries({ queryKey: ["roles"] }); }, onError: (e) => toast(msg(e)) });
   const gated = roles.error instanceof ApiError && roles.error.status === 402;
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="Roles" description="Custom roles give support staff only the permissions they need. They are never administrators.">
         {!gated && <Button variant="primary" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />New role</Button>}
       </PageHeader>
-      {gated && <p className="rounded-xl border border-line bg-paper p-4 text-sm">Custom roles are part of the enterprise licence. Everyone can still use the built-in Support role.</p>}
+      {gated && <p className="rounded-lg border border-line bg-paper p-4 text-sm">Custom roles are part of the enterprise licence. Everyone can still use the built-in Support role.</p>}
       {roles.isError && !gated && <p className="text-sm text-red">{msg(roles.error)}</p>}
       <ul className="space-y-3">
         {roles.data?.data.map((r) => (
-          <li key={r.id} className="rounded-xl border border-line p-4">
-            <div className="flex items-center gap-3"><h2 className="text-base font-semibold">{r.name}</h2><span className="text-sm text-mute">{r.user_count} {r.user_count === 1 ? "person" : "people"}</span>
+          <li key={r.id} className="rounded-lg border border-line p-4">
+            <div className="flex items-center gap-3"><h2 className="text-sm font-semibold">{r.name}</h2><span className="text-sm text-mute">{r.user_count} {r.user_count === 1 ? "person" : "people"}</span>
               <Button size="sm" className="ml-auto" onClick={() => setEdit(r)}>Edit</Button>
               <Button size="sm" variant="danger" onClick={() => { if (confirm(`Delete the role “${r.name}”?`)) del.mutate(r); }} aria-label={`Delete ${r.name}`}><Trash2 size={14} aria-hidden /></Button></div>
             {r.description && <p className="mt-1 text-mute">{r.description}</p>}

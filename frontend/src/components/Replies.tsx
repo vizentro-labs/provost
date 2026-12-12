@@ -49,7 +49,7 @@ export function ReplyPicker({ current, fillWith, onInsert }: { current: string; 
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="dialog" className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-mute hover:bg-paper hover:text-ink"><MessageSquareText size={16} aria-hidden />Replies</button>
       {open && (
-        <div role="dialog" aria-label="Saved replies" className="absolute bottom-full left-0 z-30 mb-2 w-[min(88vw,24rem)] rounded-xl border border-line bg-white p-2 shadow-xl">
+        <div role="dialog" aria-label="Saved replies" className="absolute bottom-full left-0 z-30 mb-2 w-[min(88vw,24rem)] rounded-lg border border-line bg-white p-2 shadow-xl">
           <div className="relative mb-2"><Search size={14} className="pointer-events-none absolute left-2.5 top-2.5 text-mute" aria-hidden /><Input autoFocus aria-label="Search saved replies" placeholder="Search replies…" className="h-9 pl-8" value={term} onChange={(e) => setTerm(e.target.value)} /></div>
           <ul className="max-h-60 overflow-y-auto">
             {list.isPending && <li className="px-2 py-2 text-sm text-mute">Loading…</li>}
@@ -79,7 +79,7 @@ export function ReplyPicker({ current, fillWith, onInsert }: { current: string; 
               <p className="text-xs text-mute">You can use {PLACEHOLDERS.map((p) => <code key={p} className="mr-1">{p}</code>)} in the text; they are filled in when the reply is used.</p>
               <label className="block text-sm font-semibold">Who can use it
                 <Select className={cn(selectCls, "mt-1 block w-full font-normal")} value={vis} onChange={(e) => setVis(e.target.value)}><option value="private">Only me</option><option value="team">A team</option>{isAdmin && <option value="workspace">Everyone on staff</option>}</Select></label>
-              {vis === "team" && <Select className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
+              {vis === "team" && <Select searchable className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
               {save.isError && <p role="alert" className="text-sm text-red">{(save.error as Error).message}</p>}
               <div className="flex justify-end gap-2"><Button type="button" onClick={() => setSaving(false)}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || (vis === "team" && !team)} busy={save.isPending}>Save reply</Button></div>
             </form>

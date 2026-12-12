@@ -19,7 +19,7 @@ export default function AdminQuestions() {
   const usedBy = (key: string) => (forms.data?.data ?? []).filter((t) => t.form_fields.includes(key)).map((t) => t.name);
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="Questions" description="Define a question once, such as an office list or a cost centre, and any team’s form can use it. Editing it here updates every form that does.">
         <Button variant="primary" onClick={() => setEditing("new")}><Plus size={15} aria-hidden />New question</Button>
       </PageHeader>

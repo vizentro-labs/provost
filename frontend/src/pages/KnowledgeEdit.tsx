@@ -45,11 +45,11 @@ export default function KnowledgeEdit() {
   if (!isNew && cur.isError) return <p className="p-6 text-red">{(cur.error as Error).message}</p>;
   if (!loaded) return <Loading className="p-6" />;
   return (
-    <div className="min-h-full bg-sheet"><div className="mx-auto max-w-4xl px-6 py-10">
+    <div className="min-h-full bg-sheet"><div className="mx-auto max-w-4xl px-6 py-6">
       <Link to={isNew ? "/knowledge" : `/knowledge/${slug}`} className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-mute hover:text-ink"><ArrowLeft size={15} aria-hidden />{isNew ? "Knowledge" : "Back to the article"}</Link>
-      <h1 className="text-3xl font-semibold">{isNew ? "New article" : "Edit article"}</h1>
+      <h1 className="text-xl font-bold">{isNew ? "New article" : "Edit article"}</h1>
       <p className="mb-6 mt-2 text-lg text-mute">Keep the first lines to the answer; people skim.</p>
-      <form onSubmit={(e) => { e.preventDefault(); if (ok) save.mutate(published); }} className="space-y-5 rounded-xl border border-line bg-white p-6 sm:p-8">
+      <form onSubmit={(e) => { e.preventDefault(); if (ok) save.mutate(published); }} className="space-y-5 rounded-lg border border-line bg-white p-6 sm:p-8">
         <label className="block text-sm font-semibold">Title<Input className="mt-1 font-normal" value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={200} placeholder="How do I reset my VPN password?" /></label>
         <label className="block text-sm font-semibold">Short summary<Input className="mt-1 font-normal" value={f.summary} onChange={(e) => set("summary", e.target.value)} maxLength={1000} placeholder="One line shown in lists and suggestions" /></label>
         <div className="block text-sm font-semibold"><label htmlFor="body">Article</label><MarkdownEditor id="body" value={f.body} onChange={(v) => set("body", v)} /></div>

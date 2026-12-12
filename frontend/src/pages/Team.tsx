@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Loading } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crown, X } from "lucide-react";
@@ -43,7 +44,7 @@ export default function TeamPage() {
   const add = useMutation({ mutationFn: (id: string) => api(`/api/v1/teams/${teamId}/members/${id}`, { method: "PUT" }), onSuccess: () => { refresh(); toast("Added to the team"); }, onError: (e) => toast((e as Error).message) });
   const rem = useMutation({ mutationFn: (id: string) => api(`/api/v1/teams/${teamId}/members/${id}`, { method: "DELETE" }), onSuccess: () => { refresh(); toast("Removed from the team"); }, onError: (e) => toast((e as Error).message) });
 
-  if (!led.length) return <div className="mx-auto max-w-4xl px-6 py-10"><PageHeader title="My team" /><EmptyState>You are not a lead of any team. An admin can appoint you from Admin › Teams.</EmptyState></div>;
+  if (!led.length) return <div className="mx-auto max-w-4xl px-6 py-6"><PageHeader title="My team" /><EmptyState>You are not a lead of any team. An admin can appoint you from Admin › Teams.</EmptyState></div>;
   const roster = members.data?.data ?? [];
   const ids = new Set(roster.map((m) => m.id));
   const open = (id: string | null) => load.data?.find((p) => p.key === (id ?? ""))?.value ?? 0;
@@ -52,21 +53,22 @@ export default function TeamPage() {
   const total = (load.data ?? []).reduce((n, p) => n + p.value, 0);
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
+    <div className="mx-auto max-w-5xl px-6 py-6">
       <div className="mb-6 flex flex-wrap items-end gap-3">
-        <div className="mr-auto"><h1 className="text-2xl font-semibold">{team?.name ?? "My team"}</h1><p className="text-mute">{total} open ticket{total === 1 ? "" : "s"} · {roster.length} member{roster.length === 1 ? "" : "s"}</p></div>
-        {led.length > 1 && <Select aria-label="Team" className={selectCls} value={teamId} onChange={(e) => setTeamId(e.target.value)}>{led.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
+        <div className="mr-auto"><h1 className="text-lg font-bold">{team?.name ?? "My team"}</h1><p className="text-mute">{total} open ticket{total === 1 ? "" : "s"} · {roster.length} member{roster.length === 1 ? "" : "s"}</p></div>
+        {led.length > 1 && <Select searchable aria-label="Team" className={selectCls} value={teamId} onChange={(e) => setTeamId(e.target.value)}>{led.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
         <Link to={`/queue?view=team-${teamId}`} className="text-sm font-medium text-blue hover:underline">Open the team queue</Link>
       </div>
 
       <h2 className="mb-2 text-lg font-semibold">Workload</h2>
+      {members.isPending || load.isPending ? <Loading shape="table" label="Loading workload…" /> : (
       <Table className="min-w-[28rem]">
           <thead><tr><Th>Person</Th><Th className="text-right">Open</Th><Th className="text-right">Breached</Th><Th><span className="sr-only">Roster</span></Th></tr></thead>
           <tbody>
             <tr><Td className="text-mute">Unassigned</Td><Td className="text-right font-semibold">{open(null)}</Td><Td className={cn("text-right", late(null) ? "font-semibold text-red" : "text-mute")}>{late(null)}</Td><Td /></tr>
             {roster.map((m) => (
               <tr key={m.id}>
-                <Td><span className="flex items-center gap-2"><Avatar name={m.name || m.email} className="h-7 w-7 text-[10px]" /><span className="font-medium">{m.name || m.email}</span>{m.lead && <span className="inline-flex items-center gap-1 text-xs font-semibold text-navy"><Crown size={12} aria-hidden />Lead</span>}{m.kind !== "human" && <span className="rounded bg-navy px-1.5 text-xs font-semibold text-white">AI agent</span>}</span></Td>
+                <Td><span className="flex items-center gap-2"><Avatar name={m.name || m.email} className="h-7 w-7 text-[10px]" /><span className="font-medium">{m.name || m.email}</span>{m.lead && <span className="inline-flex items-center gap-1 text-xs font-semibold text-navy"><Crown size={12} aria-hidden />Lead</span>}{m.kind !== "human" && <span className="rounded bg-violet-tint px-1.5 text-xs font-semibold text-violet">AI agent</span>}</span></Td>
                 <Td className="text-right font-semibold">{open(m.id)}</Td>
                 <Td className={cn("text-right", late(m.id) ? "font-semibold text-red" : "text-mute")}>{late(m.id)}</Td>
                 <Td className="text-right">{!m.lead && <button onClick={() => { if (confirm(`Remove ${m.name || m.email} from ${team?.name}?`)) rem.mutate(m.id); }} aria-label={`Remove ${m.name || m.email}`} className="grid h-7 w-7 cursor-pointer place-items-center rounded text-mute hover:bg-red-tint hover:text-red"><X size={14} aria-hidden /></button>}</Td>
@@ -74,8 +76,9 @@ export default function TeamPage() {
             ))}
           </tbody>
         </Table>
+      )}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Select className={selectCls} value="" onChange={(e) => e.target.value && add.mutate(e.target.value)} aria-label="Add a member"><option value="">Add a member…</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name || p.email}</option>)}</Select>
+        <Select searchable className={selectCls} value="" onChange={(e) => e.target.value && add.mutate(e.target.value)} aria-label="Add a member"><option value="">Add a member…</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name || p.email}</option>)}</Select>
         <span className="text-sm text-mute">Only an admin can appoint another lead.</span>
       </div>
     </div>

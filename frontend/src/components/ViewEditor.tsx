@@ -43,7 +43,7 @@ export function ViewEditor({ initial, existing, onClose, onSaved }: { initial: R
               </Select>
             </label>
           </div>
-          {vis === "team" && <Select className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
+          {vis === "team" && <Select searchable className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
 
           <section><h3 className="mb-2 text-sm font-semibold">Show tickets where</h3><QueryBuilder value={q} onChange={setQ} aggregate={false} /></section>
 

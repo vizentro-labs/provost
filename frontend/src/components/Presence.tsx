@@ -54,9 +54,9 @@ export function Viewing({ number }: { number: string }) {
   return (
     <div aria-live="polite" className="min-h-0">
       {viewers.length > 0 && (
-        <span className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/12 py-1 pl-1.5 pr-3 text-sm text-white" title={viewers.map((v) => v.name).join(", ")}>
-          <span className="flex -space-x-1.5">{viewers.slice(0, 3).map((v) => <Avatar key={v.user_id} name={v.name} className="h-6 w-6 bg-white text-xs text-navy ring-2 ring-navy" />)}</span>
-          <Eye size={14} aria-hidden />{text}
+        <span className="inline-flex items-center gap-1.5 text-xs text-mute" title={viewers.map((v) => v.name).join(", ")}>
+          <span className="flex -space-x-1.5">{viewers.slice(0, 3).map((v) => <Avatar key={v.user_id} name={v.name} className="h-5 w-5 bg-green-tint text-[9.5px] text-green ring-2 ring-white" />)}</span>
+          <Eye size={13} aria-hidden />{text}
         </span>
       )}
     </div>

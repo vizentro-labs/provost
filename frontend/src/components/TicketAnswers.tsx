@@ -21,8 +21,8 @@ export function TicketAnswers({ custom }: { custom?: Record<string, unknown> }) 
 
   return (
     <div>
-      <h3 className="mb-2 text-base font-semibold">Form answers</h3>
-      <dl className="divide-y divide-line rounded-xl border border-line">
+      <h3 className="mb-2 text-sm font-semibold">Form answers</h3>
+      <dl className="divide-y divide-line rounded-lg border border-line">
         {entries.map(([key, v]) => (
           <div key={key} className="grid gap-x-4 px-4 py-2.5 sm:grid-cols-[14rem_minmax(0,1fr)]">
             <dt className="text-sm text-mute">{known.get(key)?.label ?? key}</dt>

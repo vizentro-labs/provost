@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { EmptyState } from "@/components/ui/page";
+import { Loading } from "@/components/ui/skeleton";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookmarkPlus, LayoutDashboard, Trash2, Bookmark, Download } from "lucide-react";
@@ -52,7 +54,7 @@ export default function Explore() {
   };
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-8 px-6 py-8 lg:grid-cols-[15rem_1fr]">
+    <div className="mx-auto grid max-w-7xl gap-8 px-6 py-6 lg:grid-cols-[15rem_1fr]">
       <aside aria-label="Saved views">
         <h2 className="mb-2 text-sm font-semibold text-mute">Saved views</h2>
         {views.data?.data.length === 0 && <p className="text-sm text-mute">Nothing saved yet. Build a search and choose Save as view.</p>}
@@ -71,12 +73,12 @@ export default function Explore() {
 
       <div className="min-w-0">
         <div className="mb-5 flex flex-wrap items-center gap-2">
-          <h1 className="display mr-auto text-2xl font-semibold">Search tickets</h1>
+          <h1 className="display mr-auto text-lg font-bold">Search tickets</h1>
           <Button onClick={csv} disabled={!rows.length}><Download size={15} aria-hidden />Export CSV</Button>
           {canWrite && <Button onClick={() => setAdding(true)}><LayoutDashboard size={15} aria-hidden />Add to dashboard</Button>}
           {canWrite && <Button variant="primary" onClick={() => setSaving(true)}><BookmarkPlus size={15} aria-hidden />Save as view</Button>}
         </div>
-        <div className="mb-5 rounded-xl border border-line p-4">
+        <div className="mb-5 rounded-lg border border-line p-4">
           <QueryBuilder value={q} onChange={setQ} aggregate={false} />
           <label className="mt-3 flex items-center gap-2 text-sm">Sort
             <Select className={selectCls} value={q.sort ?? "newest"} onChange={(e) => setQ({ ...q, sort: e.target.value })}>
@@ -87,8 +89,8 @@ export default function Explore() {
         <p className={cn("mb-2 text-sm text-mute", res.isPending && "opacity-60")} aria-live="polite">
           {res.isError ? <span className="text-red">{(res.error as Error).message}</span> : res.isPending ? "Searching…" : `${rows.length}${rows.length === 50 ? "+" : ""} ticket${rows.length === 1 ? "" : "s"}${summary.length ? ` where ${summary.join(" and ")}` : ""}. Only tickets you have access to are searched.`}
         </p>
-        <div className="rounded-xl border border-line px-4 py-1">
-          {rows.length ? <RowsTable rows={rows} /> : !res.isPending && <p className="py-6 text-center text-mute">No tickets match.</p>}
+        <div className="rounded-lg border border-line px-4 py-1">
+          {rows.length ? <RowsTable rows={rows} /> : res.isPending ? <Loading shape="rows" label="Searching…" /> : <EmptyState bare title="No tickets match.">Remove a condition or widen the dates to see more.</EmptyState>}
         </div>
       </div>
 
@@ -115,7 +117,7 @@ function SaveView({ q, onClose, onSaved }: { q: ReportQuery; onClose: () => void
               <option value="private">Only me</option><option value="team">A team</option>{isAdmin && <option value="workspace">Everyone on staff</option>}
             </Select>
           </label>
-          {vis === "team" && <Select className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
+          {vis === "team" && <Select searchable className={selectCls} value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team"><option value="">Choose a team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}
           {m.isError && <p className="text-sm text-red">{(m.error as Error).message}</p>}
           <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!name.trim() || (vis === "team" && !team)} busy={m.isPending}>Save view</Button></div>
         </form>
@@ -143,7 +145,7 @@ function AddToDashboard({ q, onClose, onDone }: { q: ReportQuery; onClose: () =>
       <DialogContent title="Add to dashboard">
         {mine.length === 0 ? <p className="text-sm text-mute">You have no dashboards yet. Create one from the Home page, then come back.</p> : (
           <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
-            <label className="block text-sm font-semibold">Dashboard<Select className={`${selectCls} mt-1 block w-full font-normal`} value={target?.id} onChange={(e) => setId(e.target.value)}>{mine.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>
+            <label className="block text-sm font-semibold">Dashboard<Select searchable className={`${selectCls} mt-1 block w-full font-normal`} value={target?.id} onChange={(e) => setId(e.target.value)}>{mine.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>
             <label className="block text-sm font-semibold">Widget title<Input autoFocus className="mt-1 font-normal" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
             {m.isError && <p className="text-sm text-red">{(m.error as Error).message}</p>}
             <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={!title.trim()} busy={m.isPending}>Add</Button></div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loading } from "@/components/ui/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, Plus, Send, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,7 @@ function ChannelForm({ onDone }: { onDone: () => void }) {
         <span id="chan-help" className="mt-1 block text-sm font-normal text-mute">{t.help} It is stored encrypted and never shown again.</span>
       </label>
       {type === "email" && mail.data && !mail.data.email_configured && (
-        <p role="note" className="flex items-start gap-2 rounded-xl bg-amber-tint px-4 py-2.5 text-sm text-amber"><TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />This server has no mail relay yet, so email will fail until PROVOST_SMTP_HOST is set.</p>
+        <p role="note" className="flex items-start gap-2 rounded-lg bg-amber-tint px-4 py-2.5 text-sm text-amber"><TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />This server has no mail relay yet, so email will fail until PROVOST_SMTP_HOST is set.</p>
       )}
       <EventPicker value={events} onChange={setEvents} />
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
@@ -144,12 +145,13 @@ export default function AdminNotifications() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="Notifications" description="Send ticket events to Slack, Microsoft Teams, Discord or an email list. You only need the channel’s webhook address; no account is shared with Provost.">
         <Button variant="primary" onClick={() => setAddingChannel(true)}><Plus size={15} aria-hidden />Add channel</Button>
       </PageHeader>
 
       {channels.isError && <p role="alert" className="text-sm text-red">{channels.error.message}</p>}
+      {channels.isPending && <Loading shape="list" label="Loading channels…" />}
       {channels.data?.data.length === 0 && <EmptyState action={<Button onClick={() => setAddingChannel(true)}>Add channel</Button>}>No channels yet. Add one so your team hears about new and overdue tickets where it already works.</EmptyState>}
       {!!channels.data?.data.length && (
         <List>
@@ -177,6 +179,7 @@ export default function AdminNotifications() {
         <Button className="ml-auto" onClick={() => setAddingHook(true)}><Plus size={15} aria-hidden />Add webhook</Button>
       </div>
       <p className="mb-4 max-w-2xl text-sm text-mute">For tools Provost has no channel for, it can post every event as signed JSON to an address you choose. Each webhook has a secret so the receiver can check the message really came from here.</p>
+      {hooks.isPending && <Loading shape="list" label="Loading webhooks…" />}
       {hooks.data?.data.length === 0 && <EmptyState>None yet.</EmptyState>}
       {!!hooks.data?.data.length && (
         <List>
