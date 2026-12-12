@@ -16,9 +16,9 @@ export function SetupChecklist({ people, onTeams }: { people: number; onTeams: n
   const invited = people > 1, staffed = onTeams > 0;
   if (gone || (invited && staffed)) return null;
   const steps = [
-    { done: invited, to: "/admin/people", label: "Add your people", why: "Give the people who work tickets an account." },
+    { done: invited, to: "/admin/settings/security/people", label: "Add your people", why: "Give the people who work tickets an account." },
     { done: staffed, to: "/admin/teams", label: "Put them on a team", why: "Tickets go to the Service Desk team until you add routing." },
-    { done: !!sso.data?.data?.length, to: "/admin/sso", label: "Connect single sign-on (optional)", why: "Let people sign in with your company account." },
+    { done: !!sso.data?.data?.length, to: "/admin/settings/security/sign-in", label: "Connect single sign-on (optional)", why: "Let people sign in with your company account." },
   ];
   return (
     <section aria-labelledby="setup-steps" className="mb-8">

@@ -31,7 +31,7 @@ function Condition({ b, blocks, fields, set }: { b: Block; blocks: Block[]; fiel
   return (
     <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
       <label className={labelCls}>Show only if
-        <Select className={cn(selectCls, "mt-1 font-normal")} value={b.show_if?.key ?? ""} onChange={(e) => set({ show_if: e.target.value ? { key: e.target.value, equals: "" } : undefined })}>
+        <Select searchable className={cn(selectCls, "mt-1 font-normal")} value={b.show_if?.key ?? ""} onChange={(e) => set({ show_if: e.target.value ? { key: e.target.value, equals: "" } : undefined })}>
           <option value="">Always show</option>{others.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
         </Select>
       </label>
@@ -175,8 +175,8 @@ export function BlockEditor({ blocks, fields, required, onChange, onNewQuestion,
           );
         })}
       </ol>
-      {blocks.length === 0 && <p className="rounded-xl bg-paper p-4 text-mute">The form is empty. Add something below.</p>}
-      <Select aria-label="Add to the form" className={cn(selectCls, "mt-3 font-semibold text-navy sm:w-72")} value="" onChange={(e) => e.target.value && add(e.target.value)}>
+      {blocks.length === 0 && <p className="rounded-lg bg-paper p-4 text-mute">The form is empty. Add something below.</p>}
+      <Select searchable aria-label="Add to the form" className={cn(selectCls, "mt-3 font-semibold text-navy sm:w-72")} value="" onChange={(e) => e.target.value && add(e.target.value)}>
         <option value="">+ Add to the form…</option>
         <optgroup label="New question">{QUESTION_TYPES.map(([v, l]) => <option key={v} value={`new:${v}`}>{l}</option>)}</optgroup>
         {unused.length > 0 && <optgroup label="From the question library">{unused.map((f) => <option key={f.key} value={`field:${f.key}`}>{f.label}</option>)}</optgroup>}

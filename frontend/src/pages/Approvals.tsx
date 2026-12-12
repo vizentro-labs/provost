@@ -24,7 +24,7 @@ export default function Approvals() {
   });
   const rows: any[] = data?.data ?? [];
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8">
+    <div className="mx-auto max-w-5xl px-6 py-6">
       <PageHeader title="Approvals" description="Changes that need your decision before they go ahead." />
       {isPending && <Loading shape="list" label="Loading approvals…" />}
       {error && <p className="text-red">{(error as Error).message}</p>}
@@ -33,7 +33,7 @@ export default function Approvals() {
       )}
       <ul className="flex flex-col gap-2">
         {rows.map((a) => (
-          <li key={a.id} className="flex items-center gap-4 rounded-xl border border-line p-4">
+          <li key={a.id} className="flex items-center gap-4 rounded-lg border border-line p-4">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-tint text-navy"><GitBranch size={18} aria-hidden /></span>
             <div className="min-w-0 flex-1">
               <Link className="font-semibold hover:text-blue" to={`/ticket/${a.ticket}`}>{a.title}</Link>

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Loading } from "@/components/ui/skeleton";
 import { CheckCircle2, CircleSlash, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/ui/page";
@@ -19,9 +20,10 @@ export default function AdminLicence() {
   const s = q.data;
   const state = !s ? null : !s.enforced ? { ok: true, text: "Community build: every feature is available" } : s.valid && !s.in_grace ? { ok: true, text: s.customer ? `Licensed to ${s.customer}` : "Licence is valid" } : s.in_grace ? { ok: false, text: "Licence expired: paid features stay on for a short grace period" } : { ok: false, text: s.expired ? "Licence expired: paid features are off" : "No valid licence: paid features are off" };
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="Licence" description="The core of Provost is free and open source. A few features for larger organisations need a licence key. Everything else works with or without one." />
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
+      {q.isPending && <Loading shape="form" label="Loading licence…" />}
       {s && state && (
         <>
           <p role="status" className={`mb-1 inline-flex items-center gap-2 text-sm font-semibold ${state.ok ? "text-green" : "text-amber"}`}>

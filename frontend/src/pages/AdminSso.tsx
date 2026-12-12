@@ -84,8 +84,8 @@ export default function AdminSso() {
   });
   const list = q.data?.data ?? [];
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
-      <PageHeader title="Sign-in providers" description="Let people sign in with your company account. One provider is free; a second needs a licence. To require single sign-on, use General settings.">
+    <div className="mx-auto max-w-6xl px-6 py-6">
+      <PageHeader title="Sign-in providers" description="Let people sign in with your company account. One provider is free; a second needs a licence. To require single sign-on for everyone, use the General tab.">
         <Button variant="primary" onClick={() => setEdit("new")}><Plus size={15} aria-hidden />Add provider</Button>
       </PageHeader>
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}

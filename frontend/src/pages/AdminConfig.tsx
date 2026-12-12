@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loading } from "@/components/ui/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +43,7 @@ function Form({ w, teams }: { w: Ws; teams: Team[] }) {
         </Select>
       </label>
       <label className="flex flex-col gap-1 text-sm font-semibold">Team for tickets no rule routes
-        <Select value={d.default_team_id ?? ""} onChange={(e) => setD({ ...d, default_team_id: e.target.value || null })} className={`${selectCls} w-full`}>
+        <Select searchable value={d.default_team_id ?? ""} onChange={(e) => setD({ ...d, default_team_id: e.target.value || null })} className={`${selectCls} w-full`}>
           <option value="">No default team</option>
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </Select>
@@ -72,9 +73,10 @@ export default function AdminConfig() {
   const w = useQuery({ queryKey: ["workspace"], queryFn: () => api<Ws>("/api/v1/workspace") });
   const t = useQuery({ queryKey: ["teams"], queryFn: () => api<{ data: Team[] }>("/api/v1/teams") });
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
-      <PageHeader title="General settings" description="Settings that apply to everyone. Time limits for the AI assistant are on the AI assistant page under Connections." />
+    <div className="mx-auto max-w-6xl px-6 py-6">
+      <PageHeader title="General" description="Settings that apply to everyone. Time limits for the AI assistant are under AI services." />
       {w.isError && <p role="alert" className="text-sm text-red">{w.error.message}</p>}
+      {w.isPending && <Loading shape="form" label="Loading settings…" />}
       {w.data && <Form key={JSON.stringify(w.data)} w={w.data} teams={t.data?.data ?? []} />}
     </div>
   );

@@ -4,8 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, LayoutGrid, RotateCcw } from "lucide-react";
 import { api, type FieldDef, type Template, type Ticket } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { AgentMascot } from "@/components/AgentMascot";
-import { useAuth } from "@/lib/auth";
 import { isShown, offeredOptions } from "@/lib/formBlocks";
 import { WhoFor } from "@/components/WhoFor";
 
@@ -25,7 +23,7 @@ const words = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter(
 const titleOf = (t: string) => { const one = t.trim().split(/\n|(?<=[.!?])\s/)[0]!; return one.length > 90 ? one.slice(0, 87).trimEnd() + "…" : one; };
 const missing = (f: FieldDef, v: unknown) => v === undefined || v === "" || (Array.isArray(v) && !v.length);
 
-export function Assistant({ below }: { below?: React.ReactNode }) {
+export function Assistant({ below, welcome, answers }: { below?: React.ReactNode; welcome?: (composer: React.ReactNode) => React.ReactNode; answers?: (text: string) => React.ReactNode }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const forms = useQuery({ queryKey: ["portal-forms"], queryFn: () => api<{ data: Template[] }>("/api/v1/templates") });
@@ -38,7 +36,6 @@ export function Assistant({ below }: { below?: React.ReactNode }) {
   const log = useRef<HTMLDivElement>(null);
   const field = stage === "field" && draft ? draft.fields[draft.idx] : undefined;
   const nextId = useRef(1);
-  const { isAdmin } = useAuth();
   const status = useQuery({ queryKey: ["assistant-status"], queryFn: () => api<{ enabled: boolean }>("/api/v1/assistant"), staleTime: 60_000, retry: false });
   const ai = status.data?.enabled === true;
   const chatNo = useRef(0); // a reply that arrives after "New chat" is dropped
@@ -198,7 +195,7 @@ export function Assistant({ below }: { below?: React.ReactNode }) {
   const composer = (
     <div className="w-full">
       {field?.type === "user" && !sending && (
-        <div className="mb-3 rounded-xl border border-line bg-white p-2">
+        <div className="mb-3 rounded-lg border border-line bg-white p-2">
           <WhoFor key={field.key} value={null} onChange={(p) => p && answer(p.id, p.name || p.email, p.name || p.email)} />
           <p className="mt-1 px-1 text-sm text-mute">Search for the person, then pick them.</p>
         </div>
@@ -211,25 +208,21 @@ export function Assistant({ below }: { below?: React.ReactNode }) {
       {stage === "done" ? (
         <button onClick={reset} className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-line bg-white text-sm font-semibold hover:bg-paper"><RotateCcw size={15} aria-hidden />Raise something else</button>
       ) : (
-        <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.75rem] border border-line bg-white py-2 pl-5 pr-2 shadow-sm focus-within:border-blue focus-within:shadow-md">
+        <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.75rem] border border-line bg-white py-2 pl-5 pr-2 text-ink shadow-sm focus-within:border-blue focus-within:shadow-md">
           <label htmlFor="assistant-input" className="sr-only">Message</label>
           {field?.type === "number" || field?.type === "date" ? (
             <input id="assistant-input" type={field.type} value={input} onChange={(e) => setInput(e.target.value)} disabled={sending} className="bare h-10 min-w-0 flex-1 bg-transparent text-base outline-none" />
           ) : (
             <textarea ref={area} id="assistant-input" name="message" autoComplete="off" maxLength={ai ? 2000 : undefined} rows={1} value={input} onChange={(e) => setInput(e.target.value)} disabled={!canType || sending}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(e); } }}
-              placeholder={stage === "describe" ? (fresh ? "Describe what you need help with" : "Message") : canType ? "Type your answer" : "Choose an option above"}
+              placeholder={stage === "describe" ? (fresh ? (ai ? "Describe what you need help with" : "Search for help, or describe what is wrong") : "Message") : canType ? "Type your answer" : "Choose an option above"}
               className="bare max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none placeholder:text-mute disabled:cursor-not-allowed" />
           )}
-          <button type="submit" aria-label="Send message" disabled={!canType || !input.trim() || sending} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-navy text-white transition-colors hover:bg-navy-hi disabled:cursor-default disabled:bg-line disabled:text-mute"><ArrowUp size={18} aria-hidden /></button>
+          <button type="submit" aria-label="Send message" disabled={!canType || !input.trim() || sending} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-blue text-white transition-colors hover:bg-navy-hi disabled:cursor-default disabled:bg-line disabled:text-mute"><ArrowUp size={18} aria-hidden /></button>
         </form>
       )}
-      {ai && <p className="mt-2 text-center text-xs text-mute">Your messages are sent to your organisation’s AI provider. Don’t include passwords.</p>}
-      {status.data && !ai && (
-        <p role="note" className="mt-3 rounded-xl bg-amber-tint px-4 py-2.5 text-center text-sm text-amber">
-          {isAdmin ? <>The AI assistant is off until you connect your own AI key. <Link to="/admin/ai" className="font-semibold underline underline-offset-2">Add it under Admin, AI assistant</Link>. Until then, the guided assistant works.</> : "The AI assistant is off because your administrator has not connected an AI key. You can still raise a ticket here."}
-        </p>
-      )}
+      {answers && fresh && answers(input)}
+      {ai && <p className={cn("mt-2 text-center text-xs", welcome && fresh ? "text-navy-ink" : "text-mute")}>Your messages are sent to your organisation’s AI provider. Don’t include passwords.</p>}
       <div className="mt-3 flex justify-center gap-2">
         {ai && !fresh && <button type="button" onClick={reset} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-[13px] font-medium text-ink hover:bg-paper pointer-coarse:h-11"><RotateCcw size={13} aria-hidden />New chat</button>}
         <Link to="/portal/catalog" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-[13px] font-medium pointer-coarse:h-11 text-ink hover:bg-paper"><LayoutGrid size={13} aria-hidden />Or choose an item</Link>
@@ -237,25 +230,26 @@ export function Assistant({ below }: { below?: React.ReactNode }) {
     </div>
   );
 
+  if (fresh && welcome) return <>{welcome(composer)}</>;
   if (fresh) {
     return (
       <section aria-label="Assistant" className="flex min-h-full flex-col items-center justify-center gap-7 pb-16">
-        <div className="text-center"><AgentMascot className="mx-auto mb-5 h-36 w-auto" thinking={busy} /><h1 className="text-4xl font-semibold">How can we help?</h1><p className="mt-2 text-lg text-mute">Tell me what is going on and I will raise it with the right team.</p></div>
+        <div className="text-center"><h1 className="text-xl font-bold">How can we help?</h1><p className="mt-2 text-lg text-mute">Tell me what is going on and I will raise it with the right team.</p></div>
         <div className="w-full max-w-3xl">{composer}</div>
         {below}
       </section>
     );
   }
-  return (
+  const thread = (
     <section aria-label="Assistant" className="mx-auto flex h-full max-w-3xl flex-col">
       <div ref={log} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-6 overflow-y-auto pb-6 pr-1">
         {msgs.slice(1).map((m) => (
           <div key={m.id} className={cn("msg-in", m.who === "me" && "flex justify-end")}>
             {m.who === "me"
-              ? <p className="max-w-[80%] whitespace-pre-line rounded-3xl bg-paper px-4 py-2.5">{m.text}</p>
+              ? <p className="max-w-[80%] whitespace-pre-line rounded-xl bg-paper px-4 py-2.5">{m.text}</p>
               : <div className="max-w-[90%] whitespace-pre-line text-[15.5px] leading-relaxed">{m.text}
                   {m.proposal && (
-                    <div className="mt-3 whitespace-normal rounded-xl border border-line p-4">
+                    <div className="mt-3 whitespace-normal rounded-lg border border-line p-4">
                       <p className="text-sm text-mute">Draft {m.proposal.kind}</p>
                       <p className="font-semibold">{m.proposal.title}</p>
                       <p className="mt-1 whitespace-pre-wrap text-sm">{m.proposal.description}</p>
@@ -271,8 +265,8 @@ export function Assistant({ below }: { below?: React.ReactNode }) {
         ))}
         {busy && <p className="msg-in typing"><span /><span /><span /><span className="sr-only">The assistant is typing</span></p>}
       </div>
-      <div key={msgs.length} className="mascot-hop mb-2 w-fit"><AgentMascot className="h-16 w-auto" thinking={busy || stage === "sending"} /></div>
       {composer}
     </section>
   );
+  return welcome ? <div className="mx-auto h-[calc(100dvh-3.5rem)] max-w-6xl px-5 py-8">{thread}</div> : thread;
 }

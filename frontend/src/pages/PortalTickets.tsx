@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { EmptyState } from "@/components/ui/page";
+import { ListRow, PortalPage, RequestTrack, SAYS, stepOf } from "@/components/portal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft, Check, Circle, CircleDot, Paperclip, Send, Trash2 } from "lucide-react";
@@ -18,23 +20,24 @@ export function MyRequests() {
   const [open, setOpen] = useState(true);
   const q = useQuery({ queryKey: ["my-tickets", open], queryFn: () => api<Page<Ticket>>(`/api/v1/tickets${qs({ requester_id: "me", open: open ? true : undefined, limit: 50 })}`) });
   return (
-    <div className="max-w-3xl">
-      <h1 className="text-3xl font-semibold">My requests</h1>
-      <div className="mt-5"><DraftList /></div>
-      <div role="group" aria-label="Filter" className="mt-5 flex gap-4 border-b border-line">
+    <PortalPage title="My requests" description={<>Everything you have sent, and where it stands. Something new? <Link to="/portal">Get help</Link>.</>}>
+      <div className="max-w-4xl">
+      <DraftList />
+      <div role="group" aria-label="Filter" className="mt-6 inline-flex gap-1 rounded-full bg-sheet p-1">
         {[[true, "Open"], [false, "All"]].map(([v, l]) => (
-          <button key={String(l)} aria-pressed={open === v} onClick={() => setOpen(v as boolean)} className={cn("-mb-px cursor-pointer border-b-2 pb-2 font-medium", open === v ? "border-navy text-navy" : "border-transparent text-mute hover:text-ink")}>{l as string}</button>
+          <button key={String(l)} aria-pressed={open === v} onClick={() => setOpen(v as boolean)} className={cn("h-8 cursor-pointer rounded-full px-4 font-medium transition-colors", open === v ? "bg-white text-ink shadow-sm" : "text-mute hover:text-ink")}>{l as string}</button>
         ))}
       </div>
-      {q.isPending && <Loading shape="list" className="mt-5" />}
-      {q.data && q.data.data.length === 0 && <p className="mt-5 text-mute">{open ? "You have nothing open." : "You have not sent any requests yet."} <Link className="font-medium text-blue hover:underline" to="/portal">Get help</Link></p>}
-      <ul className="mt-2">{q.data?.data.map((t) => (
-        <li key={t.id}><Link to={`/portal/t/${t.number}`} className="flex items-baseline gap-4 rounded-xl px-3 py-3 hover:bg-paper">
-          <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{t.title}</span><span className="text-sm text-mute">{t.number}</span></span>
-          <Status s={t.status} /><span className="w-20 text-right text-sm text-mute">{ago(t.updated_at)}</span>
-        </Link></li>
-      ))}</ul>
-    </div>
+      {q.isPending && <Loading shape="list" className="mt-4" />}
+      {q.data && q.data.data.length === 0 && <EmptyState className="mt-5" title={open ? "Nothing open right now." : "You have not sent any requests yet."} action={<Button asChild><Link to="/portal">Get help</Link></Button>}>{open ? "Requests you send show up here, with where each one stands." : "When you ask for something or report a problem, you can follow it here."}</EmptyState>}
+      {!!q.data?.data.length && (
+        <ul className="mt-5">{q.data.data.map((t, i) => (
+          <ListRow key={t.id} index={i} to={`/portal/t/${t.number}`} title={t.title} sub={`${t.number} · ${SAYS[t.status] ?? t.status} · updated ${ago(t.updated_at)}`}
+            aside={<span className="hidden md:block"><RequestTrack status={t.status} /></span>} />
+        ))}</ul>
+      )}
+      </div>
+    </PortalPage>
   );
 }
 
@@ -44,11 +47,6 @@ const STEPS = [
   { id: "done", label: "Resolved" },
   { id: "closed", label: "Closed" },
 ];
-const stepOf = (status: string) => (status === "closed" || status === "cancelled" ? 3 : status === "resolved" ? 2 : status === "new" ? 0 : 1);
-const SAYS: Record<string, string> = {
-  new: "Waiting for someone to pick it up", open: "Someone is working on it", pending: "Waiting for your reply", resolved: "Marked as resolved. Reply if it is not fixed.",
-  closed: "Closed", cancelled: "Cancelled", scheduled: "Scheduled", implementing: "Being carried out", review: "Being reviewed", known_error: "Known problem, being worked on",
-};
 const size = fmtSize;
 
 type Att = { id: string; filename: string; size_bytes: number; created_at: string; uploader_id: string };
@@ -93,12 +91,12 @@ export function MyRequest() {
     <div className="mx-auto max-w-3xl">
       <Link to="/portal/requests" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-mute hover:text-ink"><ArrowLeft size={15} aria-hidden />My requests</Link>
       {flash.sent && (
-        <div role="status" className="mb-6 flex gap-3 rounded-xl bg-green-tint p-4 text-green">
+        <div role="status" className="mb-6 flex gap-3 rounded-lg bg-green-tint p-4 text-green">
           <Check size={20} className="mt-0.5 shrink-0" aria-hidden /><div><p className="font-semibold">Sent</p>{flash.message && <p className="mt-0.5 text-ink">{flash.message}</p>}</div>
         </div>
       )}
       <p className="text-sm text-mute">{k.number}</p>
-      <h1 className="text-3xl font-semibold">{k.title}</h1>
+      <h1 className="text-xl font-bold">{k.title}</h1>
       <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><Status s={k.status} /><span className="text-mute">{SAYS[k.status] ?? k.status}</span><span className="text-mute">· Sent {ago(k.created_at)}</span>{k.submitted_by && k.submitted_by !== k.requester_id && <span className="text-mute">· {k.submitted_by === me?.user?.id ? "Raised by you for someone else" : "Raised for you by a colleague"}</span>}</div>
 
       <ol aria-label="Progress" className="mt-6 grid grid-cols-4 gap-2">
@@ -113,11 +111,11 @@ export function MyRequest() {
         })}
       </ol>
 
-      {k.resolution && <div className="mt-6 rounded-xl bg-green-tint p-4"><p className="font-semibold text-green">Resolved</p><p className="mt-1 whitespace-pre-wrap">{k.resolution}</p></div>}
+      {k.resolution && <div className="mt-6 rounded-lg bg-green-tint p-4"><p className="font-semibold text-green">Resolved</p><p className="mt-1 whitespace-pre-wrap">{k.resolution}</p></div>}
 
       <h2 className="mb-3 mt-8 text-lg font-semibold">Updates</h2>
       <ol className="flex flex-col gap-3">
-        {k.description && <li className="ml-auto max-w-[34rem] rounded-2xl bg-tint px-4 py-2.5"><p className="mb-0.5 text-xs text-mute">You, {when(k.created_at)}</p><p className="whitespace-pre-wrap">{k.description}</p></li>}
+        {k.description && <li className="ml-auto max-w-[34rem] rounded-xl bg-tint px-4 py-2.5"><p className="mb-0.5 text-xs text-mute">You, {when(k.created_at)}</p><p className="whitespace-pre-wrap">{k.description}</p></li>}
         {feed.map((x) => x.kind === "event" ? (
         <li key={x.id} className="flex items-center gap-2 text-sm text-mute"><span className="h-2 w-2 shrink-0 rounded-full bg-navy" aria-hidden />
           {x.e.type === "ticket.created" ? "You sent this request" : x.e.type === "ticket.transitioned" ? `Marked ${(x.e.data.to ?? "").replace("_", " ")}` : "Updated"}<span className="ml-auto shrink-0 text-xs">{when(x.at)}</span></li>

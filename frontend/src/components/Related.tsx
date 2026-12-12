@@ -63,14 +63,14 @@ export function RelatedTickets({ number, status, onChanged }: { number: string; 
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">Related tickets <span className="font-normal text-mute">({rows.length})</span></h3>
+        <h3 className="text-sm font-semibold">Related tickets <span className="font-normal text-mute">({rows.length})</span></h3>
         <div className="flex gap-2">
           <Button size="sm" onClick={() => setAdding(!adding)}><Plus size={14} aria-hidden />Link a ticket</Button>
           {live && <Button size="sm" onClick={() => setMerging("pick")}><GitMerge size={14} aria-hidden />Merge into…</Button>}
         </div>
       </div>
       {adding && (
-        <div className="mb-3 space-y-2 rounded-xl border border-line p-3">
+        <div className="mb-3 space-y-2 rounded-lg border border-line p-3">
           <label className="flex items-center gap-2 text-sm font-semibold">This ticket is<Select className={selectCls} value={type} onChange={(e) => setType(e.target.value)}>{TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</Select></label>
           <TicketPicker exclude={number} autoFocus onPick={(t) => add.mutate(t)} />
         </div>

@@ -65,10 +65,10 @@ export default function NewTicketPage() {
   if (draftId && drafts.isPending) return <Loading label="Loading draft…" className="p-6" />;
   return (
     <div className="min-h-full bg-sheet">
-    <div className="mx-auto max-w-6xl px-6 py-10">
-    <FormLayout back="Queue" backTo="/queue" title="New ticket for someone" description="For a call, a walk-up or a message you are taking on their behalf." rail={<HelpRail staff typing={title} />}>
+    <div className="mx-auto max-w-6xl px-6 py-6">
+    <FormLayout backTo="/queue" title="New ticket for someone" description="For a call, a walk-up or a message you are taking on their behalf." rail={<HelpRail staff typing={title} />}>
       {!draftId && <DraftList staff />}
-      <form onSubmit={(e) => { e.preventDefault(); if (ok) create.mutate(); }} className="space-y-5 rounded-xl border border-line bg-white p-6 sm:p-8">
+      <form onSubmit={(e) => { e.preventDefault(); if (ok) create.mutate(); }} className="space-y-5 rounded-lg border border-line bg-white p-6 sm:p-8">
         <div>
           <label htmlFor="who" className="mb-1 block text-sm font-semibold">Who is it for?</label>
           <WhoFor value={who} onChange={setWho} autoFocus />
@@ -79,7 +79,7 @@ export default function NewTicketPage() {
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="block text-sm font-semibold">Impact<Select className={`${selectCls} mt-1 block w-full font-normal`} value={impact} onChange={(e) => setImpact(Number(e.target.value))}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</Select></label>
             <label className="block text-sm font-semibold">Urgency<Select className={`${selectCls} mt-1 block w-full font-normal`} value={urgency} onChange={(e) => setUrgency(Number(e.target.value))}>{LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</Select></label>
-            <label className="block text-sm font-semibold">Team<Select className={`${selectCls} mt-1 block w-full font-normal`} value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Route automatically</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></label>
+            <label className="block text-sm font-semibold">Team<Select searchable className={`${selectCls} mt-1 block w-full font-normal`} value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Route automatically</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></label>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={mine} onChange={(e) => setMine(e.target.checked)} />Assign it to me</label>
           {create.isError && <p role="alert" className="text-sm text-red">{(create.error as Error).message}</p>}

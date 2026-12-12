@@ -19,8 +19,8 @@ export function TicketDetails({ t }: { t: Ticket }) {
     ["Last updated", when(t.updated_at)],
   ];
   return (
-    <aside aria-label="Ticket details" className="h-fit rounded-xl border border-line p-4 lg:order-last">
-      <h3 className="mb-3 text-base font-semibold">Details</h3>
+    <aside aria-label="Ticket details" className="h-fit rounded-lg border border-line p-4 lg:order-last">
+      <h3 className="mb-3 text-sm font-semibold">Details</h3>
       <dl className="flex flex-col gap-3 text-sm">
         {rows.map(([k, v]) => <div key={k}><dt className="text-mute">{k}</dt><dd className="break-words font-medium">{v}</dd></div>)}
       </dl>

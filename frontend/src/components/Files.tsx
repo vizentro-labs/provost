@@ -97,7 +97,7 @@ export function TicketFiles({ number, who, canAdd, canRemove, nameOf }: { number
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-base font-semibold">Files <span className="font-normal text-mute">({list.length})</span></h3>
+        <h3 className="text-sm font-semibold">Files <span className="font-normal text-mute">({list.length})</span></h3>
         {canAdd && <><AttachButton draft={{ ...draft, files: [] }} className="border border-line" /></>}
       </div>
       <List>

@@ -38,7 +38,8 @@ import PortalCatalog from "@/pages/PortalCatalog";
 import PortalForm from "@/pages/PortalForm";
 import { MyRequest, MyRequests } from "@/pages/PortalTickets";
 import { FormEditor, FormsList } from "@/pages/AdminForms";
-import { PeoplePage, RolesPage, TeamsPage } from "@/pages/AdminAccess";
+import { TeamsPage } from "@/pages/AdminAccess";
+import AdminSettings from "@/pages/AdminSettings";
 import { rememberDestination } from "@/lib/redirect";
 import { ToastProvider } from "@/components/Toast";
 
@@ -105,18 +106,21 @@ function App() {
         <Route path="/admin/forms" element={<FormsList />} />
         <Route path="/admin/automation" element={<AdminAutomation />} />
         <Route path="/admin/sla" element={<AdminSla />} />
-        <Route path="/admin/notifications" element={<AdminNotifications />} />
-        <Route path="/admin/ai" element={<AdminAi />} />
-        <Route path="/admin/sso" element={<AdminSso />} />
-        <Route path="/admin/audit" element={<AdminAudit />} />
-        <Route path="/admin/config" element={<AdminConfig />} />
-        <Route path="/admin/monitoring" element={<AdminMonitoring />} />
-        <Route path="/admin/licence" element={<AdminLicence />} />
-        <Route path="/admin/plugins" element={<AdminPlugins />} />
+        <Route path="/admin/notifications" element={<Navigate to="/admin/settings/observability/notifications" replace />} />
+        <Route path="/admin/ai" element={<Navigate to="/admin/settings/ai/assistant" replace />} />
+        <Route path="/admin/sso" element={<Navigate to="/admin/settings/security/sign-in" replace />} />
+        <Route path="/admin/audit" element={<Navigate to="/admin/settings/security/audit" replace />} />
+        <Route path="/admin/config" element={<Navigate to="/admin/settings/general" replace />} />
+        <Route path="/admin/monitoring" element={<Navigate to="/admin/settings/observability/performance" replace />} />
+        <Route path="/admin/licence" element={<Navigate to="/admin/settings/licence" replace />} />
+        <Route path="/admin/plugins" element={<Navigate to="/admin/settings/plugins" replace />} />
+        <Route path="/admin/settings" element={<AdminSettings />} />
+        <Route path="/admin/settings/:tab" element={<AdminSettings />} />
+        <Route path="/admin/settings/:tab/:page" element={<AdminSettings />} />
         <Route path="/admin/questions" element={<AdminQuestions />} />
         <Route path="/admin/teams" element={<TeamsPage />} />
-        <Route path="/admin/people" element={<PeoplePage />} />
-        <Route path="/admin/roles" element={<RolesPage />} />
+        <Route path="/admin/people" element={<Navigate to="/admin/settings/security/people" replace />} />
+        <Route path="/admin/roles" element={<Navigate to="/admin/settings/security/roles" replace />} />
         <Route path="/admin/forms/:id" element={<FormEditor />} />
         <Route path="*" element={<p className="p-6 text-mute">Not found.</p>} />
       </Route>

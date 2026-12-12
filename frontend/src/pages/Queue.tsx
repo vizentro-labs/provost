@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { EmptyState } from "@/components/ui/page";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Copy, Hand, Pencil, Plus, Search, SquarePen, Trash2 } from "lucide-react";
@@ -10,9 +11,9 @@ import { OPEN, runReport, type ReportQuery, type ReportResult, type Row, type Sh
 import { ago, cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { KindTile, Priority, Status } from "@/components/ui/badge";
+import { Kind, KindTile, Priority, Status } from "@/components/ui/badge";
 import { ready } from "@/components/QueryBuilder";
-import { SlaChip } from "@/components/SlaChip";
+import { SlaAxis, SlaAxisHead, SlaChip } from "@/components/SlaChip";
 import { ViewEditor } from "@/components/ViewEditor";
 import { BulkBar } from "@/components/BulkBar";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -20,19 +21,20 @@ import { TicketPanel } from "@/components/TicketPanel";
 import { Select } from "@/components/ui/select";
 import { Loading } from "@/components/ui/page";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Avatar } from "@/components/AppHeader";
 
 const PAGE = 50;
 const label = (id: string) => COLUMNS.find((c) => c.id === id)?.label ?? id;
 
 function Cell({ col, t }: { col: string; t: Row }) {
   switch (col) {
-    case "number": return <span className="font-medium text-ink">{t.number}</span>;
-    case "title": return <span className="block truncate font-semibold" title={t.title}>{t.title}</span>;
-    case "kind": return <span className="inline-flex items-center gap-1.5"><KindTile kind={t.kind} className="h-6 w-6" /><span className="capitalize">{t.kind}</span></span>;
+    case "number": return <span className="text-mute">{t.number}</span>;
+    case "title": return <span className="block truncate font-medium" title={t.title}>{t.title}</span>;
+    case "kind": return <Kind kind={t.kind} />;
     case "priority": return <Priority p={t.priority} />;
     case "status": return <Status s={t.status} />;
     case "team": return <span className="text-mute">{t.team || "No team"}</span>;
-    case "assignee": return t.assignee ? <span>{t.assignee}</span> : <span className="text-mute">Unassigned</span>;
+    case "assignee": return t.assignee ? <span className="inline-flex items-center gap-1.5"><Avatar name={t.assignee} className="h-5 w-5 text-[9.5px]" />{t.assignee}</span> : <span className="text-mute">Unassigned</span>;
     case "sla": return <SlaChip state={t.sla_state} due={t.sla_due_at} />;
     case "category": return <span className="text-mute">{t.category || "None"}</span>;
     case "created": return <span className="text-mute">{ago(t.created_at)}</span>;
@@ -132,135 +134,112 @@ export default function Queue({ mode }: { mode: "queue" | "all" }) {
     toast(`Updated ${r.succeeded} ticket${r.succeeded === 1 ? "" : "s"}${r.failed ? `, ${r.failed} could not be changed` : ""}`);
     if (r.failed) { setFailed(r.data.filter((x) => !x.ok)); setPicked(new Set(r.data.filter((x) => !x.ok).map((x) => x.ref))); } else setPicked(new Set());
   };
-  const mine = saved.filter((v) => v.mine), shared = saved.filter((v) => !v.mine);
-  const ViewButton = ({ id, name, count, hint }: { id: string; name: string; count?: number; hint?: string }) => (
-    <button onClick={() => pick(id)} aria-current={viewId === id && !q} title={hint}
-      className={cn("flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm", viewId === id ? "bg-tint font-semibold text-navy" : "text-ink hover:bg-paper")}>
-      <span className="min-w-0 flex-1 truncate">{name}</span>
-      {count !== undefined && <span className={cn("rounded-full px-1.5 text-xs", viewId === id ? "bg-white text-navy" : "bg-paper text-mute")}>{count}</span>}
-    </button>
-  );
   const compact = !!number;
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 767px)").matches);
   useEffect(() => { const m = matchMedia("(max-width: 767px)"), on = () => setNarrow(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
   const empty = list.isSuccess && rows.length === 0;
+  const total = (() => { const i = BUILT_IN_VIEWS.findIndex((v) => v.id === viewId); return i >= 0 ? countOf(i) : undefined; })();
+  // In the split view the list keeps only what you scan by: the ticket, its priority and its clock.
+  const shown = compact ? ["title", "priority", "sla"] : columns.filter((c) => !(c === "number" && columns.includes("title")));
+  const width: Record<string, string> = { title: "", priority: "w-[92px]", status: "w-[118px]", assignee: "w-[140px]", team: "w-[130px]", sla: "w-[200px]", kind: "w-[110px]", category: "w-[130px]", created: "w-[96px]", updated: "w-[96px]", number: "w-[104px]" };
+  const sub = (t: Row) => [t.number, !columns.includes("team") || compact ? t.team : "", compact && t.assignee ? t.assignee : ""].filter(Boolean).join(" · ");
 
   return (
     <div className="flex h-full min-h-0">
-      <aside aria-label="Views" className="hidden w-56 shrink-0 flex-col gap-4 overflow-y-auto border-r border-line px-3 py-5 md:flex">
-        <nav aria-label="Standard views"><h2 className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-mute">Views</h2>
-          {BUILT_IN_VIEWS.map((v, i) => <ViewButton key={v.id} id={v.id} name={v.label} count={countOf(i)} hint={v.hint} />)}
-        </nav>
-        {teamViews.length > 0 && <nav aria-label="Team queues"><h2 className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-mute">Teams</h2>
-          {teamViews.map((v) => <ViewButton key={v.id} id={v.id} name={v.label} hint={v.hint} />)}</nav>}
-        {shared.length > 0 && <nav aria-label="Shared views"><h2 className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-mute">Shared</h2>
-          {shared.map((v) => <ViewButton key={v.id} id={v.id} name={v.name} hint={v.visibility === "team" ? v.team_name ?? "" : "Everyone"} />)}</nav>}
-        {mine.length > 0 && <nav aria-label="My views"><h2 className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wide text-mute">My views</h2>
-          {mine.map((v) => <ViewButton key={v.id} id={v.id} name={v.name} />)}</nav>}
-        {canWrite && <Button size="sm" onClick={() => setEditor({ initial: BUILT_IN_VIEWS.find((v) => v.id === "all")!.query })}><Plus size={14} aria-hidden />New view</Button>}
-        <Button size="sm" variant="primary" onClick={() => nav("/new-ticket")}><SquarePen size={14} aria-hidden />New ticket</Button>
-      </aside>
-
-      <section className={cn("flex min-w-0 flex-col", compact ? "w-[min(32rem,44%)] shrink-0 border-r border-line" : "flex-1")}>
-        <div className="flex flex-col gap-2 px-5 pb-3 pt-5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-2xl font-semibold">{active?.name ?? "View not found"}</h1>
-              {active && <p className="truncate text-sm text-mute">{active.hint}</p>}
-            </div>
-            <div className="relative w-full min-w-40 max-w-56 flex-1 sm:flex-none">
-              <Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-mute" aria-hidden />
-              <Input ref={search} aria-label="Search in this view" placeholder="Search in view…" name="q" autoComplete="off" spellCheck={false} className="pl-9" value={q} onChange={(e) => setParam("q", e.target.value)} />
-            </div>
+      <section className={cn("flex min-w-0 flex-col bg-white", compact && !narrow ? "w-[min(40rem,46%)] shrink-0 border-r border-line" : "flex-1", compact && narrow && "hidden")}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-2.5 pt-4">
+          <div className={cn("flex min-w-0 items-baseline gap-2.5", compact ? "w-full" : "w-full sm:w-auto sm:flex-1")}>
+            <h1 className="shrink-0 truncate text-lg font-bold">{active?.name === "Assigned to me" ? "My queue" : active?.name ?? "View not found"}</h1>
+            {active && <span className="min-w-0 truncate text-mute">{total !== undefined ? `${total}` : ""}{!compact && <>{total !== undefined ? " · " : ""}{active.hint}</>}</span>}
           </div>
-          <div className="flex flex-wrap items-center gap-2 md:hidden">
-            <label className="text-sm font-semibold">View
-              <Select className="ml-2 h-9 rounded-lg border border-line bg-white px-2 text-sm font-normal" value={viewId} onChange={(e) => pick(e.target.value)}>
-                {[...BUILT_IN_VIEWS, ...teamViews].map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}{saved.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-              </Select></label>
+          <div className={cn("relative min-w-40 flex-1", compact ? "w-full" : "w-full max-w-60 sm:flex-none")}>
+            <Search size={14} className="pointer-events-none absolute left-2.5 top-[9px] text-mute" aria-hidden />
+            <Input ref={search} aria-label="Search in this view" placeholder="Search in view…  /" name="q" autoComplete="off" spellCheck={false} className="pl-8" value={q} onChange={(e) => setParam("q", e.target.value)} />
           </div>
-          {active && (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="primary" className="md:hidden" onClick={() => nav("/new-ticket")}><SquarePen size={14} aria-hidden />New ticket</Button>
-              {!canWrite ? null : builtIn
-                ? <Button size="sm" onClick={() => setEditor({ initial: builtIn.query })}><Copy size={14} aria-hidden />Customise a copy</Button>
-                : custom && (custom.mine || isAdmin) && <>
-                  <Button size="sm" onClick={() => setEditor({ initial: custom.query!, existing: custom })}><Pencil size={14} aria-hidden />Edit view</Button>
-                  <Button size="sm" onClick={() => { if (confirm(`Delete the view “${custom.name}”?`)) del.mutate(custom.id); }}><Trash2 size={14} aria-hidden />Delete</Button>
-                </>}
-            </div>
-          )}
+          {active && canWrite && !compact && (builtIn
+            ? <Button size="sm" onClick={() => setEditor({ initial: builtIn.query })}><Copy size={13} aria-hidden />Customise</Button>
+            : custom && (custom.mine || isAdmin) && <>
+              <Button size="sm" onClick={() => setEditor({ initial: custom.query!, existing: custom })}><Pencil size={13} aria-hidden />Edit view</Button>
+              <Button size="sm" variant="ghost" aria-label="Delete view" onClick={() => { if (confirm(`Delete the view “${custom.name}”?`)) del.mutate(custom.id); }}><Trash2 size={13} aria-hidden /></Button>
+            </>)}
+          {canWrite && !compact && <Button size="sm" variant="ghost" onClick={() => setEditor({ initial: BUILT_IN_VIEWS.find((v) => v.id === "all")!.query })}><Plus size={13} aria-hidden />New view</Button>}
         </div>
 
         {picked.size > 0 && <BulkBar refs={[...picked]} onClear={() => setPicked(new Set())} onDone={done} />}
-        <div className="min-h-0 flex-1 overflow-auto pb-4">
-          {unknown && <div className="px-5 py-8 text-mute"><p>This view no longer exists or is not shared with you.</p><Button size="sm" className="mt-3" onClick={() => pick(mode === "queue" ? "mine" : "all")}>Back to my queue</Button></div>}
-          {list.isPending && active && <Loading shape="list" label="Loading tickets…" className="px-5 py-3" />}
-          {list.isError && <p role="alert" className="px-5 py-3 text-red">{(list.error as Error).message}</p>}
+        <div className="min-h-0 flex-1 overflow-auto border-t border-line">
+          {unknown && <div className="px-4 py-8 text-mute"><p>This view no longer exists or is not shared with you.</p><Button size="sm" className="mt-3" onClick={() => pick(mode === "queue" ? "mine" : "all")}>Back to my queue</Button></div>}
+          {list.isPending && active && <Loading shape="rows" label="Loading tickets…" className="px-4 py-1" />}
+          {list.isError && <p role="alert" className="px-4 py-3 text-red">{(list.error as Error).message}</p>}
           {empty && (
-            <div className="flex flex-col items-start gap-3 px-5 py-8 text-mute">
-              <span>{q ? `Nothing in this view matches “${q}”.` : viewId === "mine" ? "Nothing is assigned to you." : "No tickets in this view."}</span>
-              {!q && viewId === "mine" ? <Button size="sm" onClick={() => pick("unassigned")}>Pick up an unassigned ticket</Button> : <Button size="sm" onClick={() => pick("all")}>Show all open tickets</Button>}
-            </div>
+            <EmptyState bare className="px-4 py-8"
+              title={q ? `Nothing in this view matches “${q}”.` : viewId === "mine" ? "Nothing is assigned to you." : "All clear in this view."}
+              action={!q && viewId === "mine" ? <Button size="sm" onClick={() => pick("unassigned")}>Pick up an unassigned ticket</Button> : <Button size="sm" onClick={() => pick("all")}>Show all open tickets</Button>}>
+              {q ? "Try fewer words, or search every ticket from Search." : viewId === "mine" ? "Tickets you take or are given land here, with their clocks." : "New tickets that fit this view show up here as they arrive."}
+            </EmptyState>
           )}
 
-          {rows.length > 0 && (compact || narrow) && (
+          {rows.length > 0 && narrow && (
             <ul>
               {rows.map((t) => (
-                <li key={t.id} className="group relative">
-                  <Checkbox aria-label={`Select ${t.number}`} checked={picked.has(t.number)} onChange={() => toggle(t.number)} className="absolute left-3 top-4 z-10 h-4 w-4 cursor-pointer" />
-                  <button onClick={() => open(t)} aria-current={number === t.number}
-                    className={cn("flex w-full cursor-pointer items-start gap-3 py-3 pl-11 pr-5 text-left transition-colors hover:bg-paper", number === t.number && "bg-tint hover:bg-tint")}>
-                    <KindTile kind={t.kind} className={number === t.number ? "bg-white" : ""} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{t.title}</span>
-                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        {columns.filter((c) => c !== "title" && c !== "kind").map((c) => <Cell key={c} col={c} t={t} />)}
-                      </span>
-                    </span>
+                <li key={t.id} className="border-b border-line-soft">
+                  <button onClick={() => open(t)} className="flex w-full cursor-pointer flex-col gap-1 px-4 py-3 text-left hover:bg-paper">
+                    <span className="flex items-center gap-2"><KindTile kind={t.kind} /><span className="min-w-0 flex-1 truncate font-semibold">{t.title}</span></span>
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute"><span>{t.number}</span><Priority p={t.priority} /><SlaChip state={t.sla_state} due={t.sla_due_at} /></span>
                   </button>
-                  {!t.assignee_id && <Button size="sm" variant="outline" disabled={take.isPending} onClick={() => take.mutate(t)} aria-label={`Take ${t.number}`} className="absolute right-3 top-3 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"><Hand size={14} aria-hidden />Take</Button>}
                 </li>
               ))}
             </ul>
           )}
 
-          {rows.length > 0 && !compact && !narrow && (
-            <table className="w-full min-w-[40rem] text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-white text-xs font-semibold uppercase tracking-wide text-mute"><tr>
-                <th className="w-12 border-b border-line py-2 pl-5 pr-3"><Checkbox aria-label="Select all loaded tickets" checked={allOn} onChange={toggleAll} className="h-4 w-4 cursor-pointer" /></th>
-                <th className="w-9 border-b border-line py-2"><span className="sr-only">Type</span></th>
-                {columns.map((c) => <th key={c} scope="col" className="border-b border-line px-3 py-2">{label(c)}</th>)}
-                <th className="w-20 border-b border-line py-2 pr-5"><span className="sr-only">Actions</span></th>
+          {rows.length > 0 && !narrow && (
+            <table className={cn("w-full table-fixed text-left", !compact && "min-w-[52rem]")}>
+              <thead className="sticky top-0 z-10 bg-white text-xs font-medium text-mute"><tr className="h-8">
+                <th className="w-10 border-b border-line pl-4"><Checkbox aria-label="Select all loaded tickets" checked={allOn} onChange={toggleAll} /></th>
+                {shown.map((c) => (
+                  <th key={c} scope="col" className={cn("border-b border-line px-2 font-medium", width[c])}>
+                    {c === "sla" ? <SlaAxisHead /> : c === "title" ? "Ticket" : label(c)}
+                  </th>
+                ))}
+                {!compact && <th className="w-[72px] border-b border-line pr-4"><span className="sr-only">Actions</span></th>}
               </tr></thead>
               <tbody>
-                {rows.map((t) => (
-                  <tr key={t.id} onClick={() => open(t)} className="group cursor-pointer border-b border-line/70 hover:bg-paper">
-                    <td className="py-2.5 pl-5 pr-3" onClick={(e) => e.stopPropagation()}><Checkbox aria-label={`Select ${t.number}`} checked={picked.has(t.number)} onChange={() => toggle(t.number)} className="h-4 w-4 cursor-pointer" /></td>
-                    <td className="py-2.5"><KindTile kind={t.kind} className="h-6 w-6" /></td>
-                    {columns.map((c) => (
-                      <td key={c} className={cn("px-3 py-2.5", c === "title" ? "max-w-[20rem]" : "whitespace-nowrap")}>
-                        {c === "number" ? <button onClick={(e) => { e.stopPropagation(); open(t); }} className="cursor-pointer font-medium text-blue hover:underline">{t.number}</button> : <Cell col={c} t={t} />}
-                      </td>
-                    ))}
-                    <td className="py-2.5 pr-5 text-right">{!t.assignee_id && <Button size="sm" variant="outline" disabled={take.isPending} onClick={(e) => { e.stopPropagation(); take.mutate(t); }} aria-label={`Take ${t.number}`} className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"><Hand size={14} aria-hidden />Take</Button>}</td>
-                  </tr>
-                ))}
+                {rows.map((t) => {
+                  const on = number === t.number;
+                  return (
+                    <tr key={t.id} onClick={() => open(t)} aria-selected={on} className={cn("group cursor-pointer border-b border-line-soft", on ? "bg-tint" : "hover:bg-[#fafbfd]")}>
+                      <td className="pl-4" onClick={(e) => e.stopPropagation()}><Checkbox aria-label={`Select ${t.number}`} checked={picked.has(t.number)} onChange={() => toggle(t.number)} /></td>
+                      {shown.map((c) => (
+                        <td key={c} className={cn("px-2", c === "sla" ? "py-0" : "py-1.5", c !== "title" && "whitespace-nowrap")}>
+                          {c === "title" ? (
+                            <div className="flex min-w-0 items-center gap-2">
+                              <KindTile kind={t.kind} />
+                              <div className="min-w-0">
+                                <button onClick={(e) => { e.stopPropagation(); open(t); }} className="block w-full cursor-pointer truncate text-left font-medium hover:underline">{t.title}</button>
+                                <span className="block truncate text-xs text-mute">{sub(t)}</span>
+                              </div>
+                            </div>
+                          ) : c === "sla" ? <SlaAxis state={t.sla_state} due={t.sla_due_at} created={t.created_at} /> : <Cell col={c} t={t} />}
+                        </td>
+                      ))}
+                      {!compact && <td className="pr-4 text-right">{!t.assignee_id && <Button size="sm" variant="outline" disabled={take.isPending} onClick={(e) => { e.stopPropagation(); take.mutate(t); }} aria-label={`Take ${t.number}`} className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"><Hand size={13} aria-hidden />Take</Button>}</td>}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
-          {list.hasNextPage && <div className="px-5 pt-3"><Button size="sm" onClick={() => list.fetchNextPage()} busy={list.isFetchingNextPage}>{list.isFetchingNextPage ? "Loading…" : "Load more"}</Button></div>}
-          {rows.length > 0 && <p className="px-5 pt-3 text-xs text-mute" aria-live="polite">{rows.length}{list.hasNextPage ? "+" : ""} ticket{rows.length === 1 ? "" : "s"} · J and K move through the list, / searches</p>}
+          {list.hasNextPage && <div className="px-4 pt-3"><Button size="sm" onClick={() => list.fetchNextPage()} busy={list.isFetchingNextPage}>{list.isFetchingNextPage ? "Loading…" : "Load more"}</Button></div>}
+          {rows.length > 0 && <p className="px-4 py-3 text-xs text-mute" aria-live="polite">{rows.length}{list.hasNextPage ? "+" : ""} ticket{rows.length === 1 ? "" : "s"} · J and K move through the list, / searches</p>}
         </div>
       </section>
 
-      {number && <div key={number} className="slide-in min-w-0 flex-1 overflow-y-auto"><TicketPanel number={number} /></div>}
+      {number && <div key={number} className="slide-in min-w-0 flex-1 overflow-y-auto bg-white"><TicketPanel number={number} /></div>}
 
       {failed && (
         <Dialog open onOpenChange={(o) => !o && setFailed(null)}>
           <DialogContent title="Some tickets were not changed">
-            <p className="mb-3 text-sm text-mute">They are still selected so you can try something else.</p>
-            <ul className="max-h-60 space-y-2 overflow-y-auto text-sm">{failed.map((f) => <li key={f.ref}><span className="font-semibold">{f.ref}</span><span className="text-mute">: {f.error}</span></li>)}</ul>
+            <p className="mb-3 text-mute">They are still selected so you can try something else.</p>
+            <ul className="max-h-60 space-y-2 overflow-y-auto">{failed.map((f) => <li key={f.ref}><span className="font-semibold">{f.ref}</span><span className="text-mute">: {f.error}</span></li>)}</ul>
             <div className="mt-4 flex justify-end"><Button onClick={() => setFailed(null)}>Close</Button></div>
           </DialogContent>
         </Dialog>

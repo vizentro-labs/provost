@@ -55,7 +55,7 @@ export function WidgetEditor({ initial, onSave, onClose }: { initial?: Widget; o
         </div>
         <h3 className="mb-2 text-sm font-semibold">Which tickets</h3>
         <QueryBuilder value={w.query} onChange={(q) => setW({ ...w, query: q })} aggregate={w.type !== "table"} />
-        <div className="mt-4 rounded-xl border border-line bg-paper/60 p-3">
+        <div className="mt-4 rounded-lg border border-line bg-paper/60 p-3">
           <p className="mb-2 text-xs text-mute">Preview, with the tickets you can see</p>
           <WidgetBody w={w} />
         </div>

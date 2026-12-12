@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loading } from "@/components/ui/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleSlash, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -71,7 +72,7 @@ function Form({ s }: { s: Settings }) {
         <Input type="number" inputMode="numeric" min={5} max={28} step={1} value={timeout} onChange={(e) => setTimeoutS(e.target.value)} className="w-28" aria-describedby="ai-timeout-help" />
         <span id="ai-timeout-help" className="block text-sm font-normal text-mute">How long the assistant waits for the model before telling the person to try again. Between 5 and 28; the server stops every request at 30.</span>
       </label>
-      {!s.can_store_key && <p role="alert" className="flex items-start gap-2 rounded-xl bg-amber-tint px-4 py-2.5 text-sm text-amber"><TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />This server cannot store keys yet. Set PROVOST_SECRET_KEY and restart, then save here.</p>}
+      {!s.can_store_key && <p role="alert" className="flex items-start gap-2 rounded-lg bg-amber-tint px-4 py-2.5 text-sm text-amber"><TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />This server cannot store keys yet. Set PROVOST_SECRET_KEY and restart, then save here.</p>}
       {save.isError && <p role="alert" className="text-sm text-red">{save.error.message}</p>}
       {checked && <p role="status" className={`flex items-start gap-2 text-sm ${checked.ok ? "text-green" : "text-red"}`}>{checked.ok ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden /> : <TriangleAlert size={15} className="mt-0.5 shrink-0" aria-hidden />}{checked.text}</p>}
       <div className="flex flex-wrap gap-2">
@@ -101,9 +102,10 @@ export default function AdminAi() {
   const q = useQuery({ queryKey: ["ai-settings"], queryFn: () => api<Settings>("/api/v1/settings/ai") });
   const s = q.data;
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="AI assistant" description="The assistant helps people describe a problem and drafts a ticket for them to review and send. It runs on your own AI account: you bring the key, and you pay your provider directly. Without a key it stays off." />
       {q.isError && <p role="alert" className="text-sm text-red">{q.error.message}</p>}
+      {q.isPending && <Loading shape="form" label="Loading AI settings…" />}
       {s && (
         <>
           <p role="status" className={`mb-6 inline-flex items-center gap-2 text-sm font-semibold ${s.enabled ? "text-green" : "text-amber"}`}>

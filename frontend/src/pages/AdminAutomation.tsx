@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loading } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Plus, Trash2, TriangleAlert, X } from "lucide-react";
@@ -159,12 +160,13 @@ export default function AdminAutomation() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-6">
       <PageHeader title="Automation" description="Rules act on tickets for you: send them to the right team, share out the work, or escalate before a deadline is missed. They run in order, a few seconds after the event.">
         <Button variant="primary" onClick={() => setEditing(blank)}><Plus size={15} aria-hidden />New rule</Button>
       </PageHeader>
 
       {rules.isError && <p role="alert" className="text-sm text-red">{rules.error.message}</p>}
+      {rules.isPending && <Loading shape="list" label="Loading rules…" />}
       {rules.data?.data.length === 0 && <EmptyState action={<Button onClick={() => setEditing(blank)}>New rule</Button>}>No rules yet. Create one to stop sorting tickets by hand.</EmptyState>}
       {!!rules.data?.data.length && (
         <List>
@@ -182,6 +184,7 @@ export default function AdminAutomation() {
       )}
 
       <h2 className="mb-3 mt-10 text-lg font-semibold">Recent activity</h2>
+      {runs.isPending && <Loading shape="list" label="Loading activity…" />}
       {runs.data?.data.length === 0 && <EmptyState>Nothing has run yet.</EmptyState>}
       <ul className="divide-y divide-line text-sm">
         {runs.data?.data.map((x, i) => (
