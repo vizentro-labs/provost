@@ -11,6 +11,7 @@ import Home from "@/pages/Home";
 import Explore from "@/pages/Explore";
 import TeamPage from "@/pages/Team";
 import NewTicketPage from "@/pages/NewTicket";
+import TicketImport from "@/pages/TicketImport";
 import Queue from "@/pages/Queue";
 import TicketFull from "@/pages/TicketFull";
 import Approvals from "@/pages/Approvals";
@@ -92,6 +93,7 @@ function App() {
         <Route path="/explore" element={<Explore />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/new-ticket" element={<NewTicketPage />} />
+        <Route path="/tickets/import" element={<TicketImport />} />
         <Route path="/queue" element={<Queue mode="queue" />} />
         <Route path="/queue/:number" element={<Queue mode="queue" />} />
         <Route path="/tickets" element={<Queue mode="all" />} />

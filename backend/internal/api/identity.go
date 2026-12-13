@@ -614,6 +614,43 @@ func (s *Server) createTeam(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	return nil
 }
 
+// renameTeam changes a team's name. Tickets, members, rules and dashboards refer to the team by id, so they follow it.
+func (s *Server) renameTeam(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	id, err := pathUUID(r, "id")
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := httpx.Decode(r, &in); err != nil {
+		return err
+	}
+	if in.Name = strings.TrimSpace(in.Name); in.Name == "" || len(in.Name) > 100 {
+		return httpx.Invalid(map[string]string{"name": "required, at most 100 characters"})
+	}
+	var created time.Time
+	err = db.WithTx(r.Context(), s.pool, func(tx pgx.Tx) error {
+		var old string
+		if err := tx.QueryRow(r.Context(), `SELECT name FROM teams WHERE workspace_id=$1 AND id=$2 FOR UPDATE`, p.WorkspaceID, id).Scan(&old); err != nil {
+			if err == pgx.ErrNoRows {
+				return httpx.NotFound("team")
+			}
+			return err
+		}
+		if err := tx.QueryRow(r.Context(), `UPDATE teams SET name=$3 WHERE workspace_id=$1 AND id=$2 RETURNING created_at`,
+			p.WorkspaceID, id, in.Name).Scan(&created); err != nil {
+			return err
+		}
+		return audit.Record(r.Context(), tx, p.WorkspaceID, p, audit.Entry{Action: "team.renamed", EntityType: "team", EntityID: &id, Data: map[string]any{"from": old, "to": in.Name}})
+	})
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"id": id, "name": in.Name, "created_at": created})
+	return nil
+}
+
 func (s *Server) deleteTeam(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
 	id, err := pathUUID(r, "id")
 	if err != nil {

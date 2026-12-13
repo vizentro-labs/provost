@@ -68,6 +68,7 @@ export default function NewTicketPage() {
     <div className="mx-auto max-w-6xl px-6 py-6">
     <FormLayout backTo="/queue" title="New ticket for someone" description="For a call, a walk-up or a message you are taking on their behalf." rail={<HelpRail staff typing={title} />}>
       {!draftId && <DraftList staff />}
+      {!draftId && <p className="mb-4 text-sm text-mute">Moving tickets over from another tool? <Link to="/tickets/import" className="font-medium text-blue hover:underline">Import them from a CSV file</Link>.</p>}
       <form onSubmit={(e) => { e.preventDefault(); if (ok) create.mutate(); }} className="space-y-5 rounded-lg border border-line bg-white p-6 sm:p-8">
         <div>
           <label htmlFor="who" className="mb-1 block text-sm font-semibold">Who is it for?</label>

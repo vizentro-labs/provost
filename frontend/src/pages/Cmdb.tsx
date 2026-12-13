@@ -5,7 +5,7 @@ import { ArrowLeft, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react
 import { api, qs } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { selectCls } from "@/components/QueryBuilder";
 import { Tag } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PageHeader, EmptyState, Loading } from "@/components/ui/page";
 import { Table, Th, Td } from "@/components/ui/table";
 import { useToast } from "@/components/Toast";
+import { CsvImport } from "@/components/CsvImport";
 import { ago } from "@/lib/utils";
 
 type Ci = { id: string; name: string; class: string; status: string; owner_team_id?: string | null; attributes?: Record<string, unknown>; version?: number; updated_at?: string };
@@ -20,7 +21,6 @@ type Impact = { affected_count: number; open_tickets: number; cis: (Ci & { depth
 type Edge = { id: string; from_ci: string; to_ci: string; type: string };
 type Graph = { root: string; nodes: (Ci & { depth: number })[]; edges: Edge[] };
 type Team = { id: string; name: string };
-type ImportReport = { dry_run: boolean; total: number; created: number; updated: number; failed: number; rows: { row: number; result: string; error?: string; fields?: Record<string, string> }[] };
 
 const STATUSES = ["planned", "active", "maintenance", "retired"] as const;
 const REL_TYPES = [{ id: "depends_on", label: "depends on" }, { id: "runs_on", label: "runs on" }, { id: "connects_to", label: "connects to" }];
@@ -107,44 +107,13 @@ function AssetForm({ ci, types, onDone }: { ci?: Ci; types: string[]; onDone: (c
 
 /** Import assets from a CSV file. Checks first, then imports; rows with the same type and name are updated, not doubled. */
 function ImportForm({ onDone }: { onDone: () => void }) {
-  const [csv, setCsv] = useState("");
-  const [report, setReport] = useState<ImportReport | null>(null);
   const qc = useQueryClient();
   const toast = useToast();
-  const run = useMutation({
-    mutationFn: (dry: boolean) => api<ImportReport>(`/api/v1/cis/import${dry ? "?dry_run=true" : ""}`, { method: "POST", body: csv, headers: { "Content-Type": "text/csv" } }),
-    onSuccess: (r) => {
-      if (r.dry_run) { setReport(r); return; }
-      qc.invalidateQueries({ queryKey: ["cis"] });
-      toast(`Imported: ${r.created} added, ${r.updated} updated${r.failed ? `, ${r.failed} skipped` : ""}`);
-      onDone();
-    },
-  });
-  const bad = report?.rows.filter((r) => r.result === "error") ?? [];
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-mute">One asset per row, with a header row. Columns: <code className="rounded bg-paper px-1">class</code>, <code className="rounded bg-paper px-1">name</code>, and optionally <code className="rounded bg-paper px-1">status</code>, <code className="rounded bg-paper px-1">owner_team</code> (a team name) and <code className="rounded bg-paper px-1">attributes.&lt;name&gt;</code> for each attribute. An asset with the same type and name is updated, not added twice.</p>
-      <div className="flex items-center gap-2">
-        <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-white px-3 text-[13px] font-semibold hover:bg-paper">
-          <Upload size={14} aria-hidden />Choose a CSV file
-          <input type="file" accept=".csv,text/csv" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setCsv(await f.text()); setReport(null); } }} />
-        </label>
-        <span className="text-[12.5px] text-mute">or paste it below</span>
-      </div>
-      <Textarea aria-label="CSV" value={csv} onChange={(e) => { setCsv(e.target.value); setReport(null); }} rows={7} spellCheck={false} className="font-mono text-[12.5px]"
-        placeholder={"class,name,status,owner_team,attributes.environment\nserver,vpn-gateway-01,active,Network,production"} />
-      {report && (
-        <div className="rounded-lg bg-paper p-3 text-sm">
-          <p className="font-semibold">{report.total} row{report.total === 1 ? "" : "s"}: {report.created} to add, {report.updated} to update{report.failed ? `, ${report.failed} with problems` : ""}.</p>
-          {bad.length > 0 && <ul className="mt-2 space-y-1 text-red">{bad.slice(0, 8).map((r) => <li key={r.row}>Row {r.row}: {r.fields ? Object.entries(r.fields).map(([k, v]) => `${k} ${v}`).join("; ") : r.error}</li>)}</ul>}
-        </div>
-      )}
-      {run.isError && <p role="alert" className="text-sm text-red">{(run.error as Error).message}</p>}
-      <div className="flex justify-end gap-2">
-        <Button onClick={() => run.mutate(true)} disabled={!csv.trim()} busy={run.isPending && run.variables === true}>Check</Button>
-        <Button variant="primary" onClick={() => run.mutate(false)} disabled={!report || report.created + report.updated === 0} busy={run.isPending && run.variables === false}>Import</Button>
-      </div>
-    </div>
+    <CsvImport endpoint="/api/v1/cis/import" noun={["asset", "assets"]}
+      help={<>One asset per row, with a header row. Columns: <code className="rounded bg-paper px-1">class</code>, <code className="rounded bg-paper px-1">name</code>, and optionally <code className="rounded bg-paper px-1">status</code>, <code className="rounded bg-paper px-1">owner_team</code> (a team name) and <code className="rounded bg-paper px-1">attributes.&lt;name&gt;</code> for each attribute. An asset with the same type and name is updated, not added twice.</>}
+      placeholder={"class,name,status,owner_team,attributes.environment\nserver,vpn-gateway-01,active,Network,production"}
+      onImported={(r) => { qc.invalidateQueries({ queryKey: ["cis"] }); toast(`Imported: ${r.created} added, ${r.updated} updated${r.failed ? `, ${r.failed} skipped` : ""}`); onDone(); }} />
   );
 }
 

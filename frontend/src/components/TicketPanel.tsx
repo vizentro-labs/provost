@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
-import { AlarmClockOff, ArrowUpRight, BookOpen, Bot, Check, Hand, Link2, Lock, Maximize2, Network, Paperclip, Send, X } from "lucide-react";
+import { AlarmClockOff, Bot, Check, Hand, Link2, Lock, Maximize2, Network, Paperclip, Send, X } from "lucide-react";
 import { api, type Ticket } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useUsers } from "@/lib/users";
@@ -14,6 +14,7 @@ import { Tab, TabCount, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { Avatar } from "@/components/AppHeader";
 import { Viewing } from "@/components/Presence";
 import { RelatedTickets } from "@/components/Related";
+import { TicketArticles } from "@/components/TicketArticles";
 import { TicketAnswers } from "@/components/TicketAnswers";
 import { ReplyPicker } from "@/components/Replies";
 import { AttachButton, CommentFiles, DraftChips, TicketFiles, useDraftFiles } from "@/components/Files";
@@ -113,7 +114,6 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
   const timeline = useQuery({ queryKey: ["timeline", number], queryFn: () => api(`/api/v1/tickets/${number}/timeline`) });
   const approvals = useQuery({ queryKey: ["ticket-approvals", number], queryFn: () => api<{ data: { status: string }[] }>(`/api/v1/tickets/${number}/approvals`), retry: false });
   const sla = useQuery({ queryKey: ["sla", number], queryFn: () => api(`/api/v1/tickets/${number}/sla`) });
-  const kb = useQuery({ queryKey: ["kb-suggest", number], queryFn: () => api(`/api/v1/tickets/${number}/kb/suggest`), retry: false });
   const teams = useQuery({ queryKey: ["teams"], queryFn: () => api<{ data: { id: string; name: string }[] }>("/api/v1/teams"), retry: false });
 
   const refresh = () => { ["ticket", "comments", "timeline", "sla"].forEach((k) => qc.invalidateQueries({ queryKey: [k, number] })); qc.invalidateQueries({ queryKey: ["tickets"] }); qc.invalidateQueries({ queryKey: ["queue"] }); qc.invalidateQueries({ queryKey: ["queue-count"] }); qc.invalidateQueries({ queryKey: ["stats"] }); };
@@ -133,7 +133,6 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
   if (t.isPending) return <Loading label="Loading ticket…" shape="ticket" className="p-5" />;
   if (t.isError) return <p className="p-5 text-red">{(t.error as Error).message}</p>;
   const k = t.data;
-  const articles = list<any>(kb.data).slice(0, 3);
   const assignee = user(k.assignee_id);
   const requester = user(k.requester_id);
   const timers = list<Timer>(sla.data);
@@ -276,16 +275,10 @@ export function TicketPanel({ number, full }: { number: string; full?: boolean }
           <TabPanel id="conversation">{conversation}</TabPanel>
           <TabPanel id="details" className="flex flex-col gap-5 px-5 py-4">
             <TicketAnswers custom={k.custom} />
-            {articles.length > 0 && (
-              <div>
-                <h3 className="mb-1.5 flex items-center gap-2 font-semibold"><BookOpen size={14} className="text-mute" aria-hidden />Articles that may help</h3>
-                <ul className="flex flex-col gap-1">{articles.map((a) => <li key={a.id}><Link className="font-medium text-blue underline-offset-2 hover:underline" to={`/knowledge/${a.slug}`}>{a.title}<ArrowUpRight size={12} className="ml-0.5 inline" aria-hidden /></Link></li>)}</ul>
-              </div>
-            )}
             {!full && <TicketDetails t={k} />}
-            {!k.custom && !articles.length && <p className="text-mute">No form answers or suggested articles for this ticket.</p>}
+            {!k.custom && full && <p className="text-mute">No form answers for this ticket.</p>}
           </TabPanel>
-          <TabPanel id="related" className="px-5 py-4"><RelatedTickets number={number} status={k.status} onChanged={refresh} /></TabPanel>
+          <TabPanel id="related" className="flex flex-col gap-6 px-5 py-4"><RelatedTickets number={number} status={k.status} onChanged={refresh} /><TicketArticles number={number} /></TabPanel>
           <TabPanel id="approvals" className="px-5 py-4"><TicketApprovals number={number} requesterId={k.requester_id} closed={["closed", "cancelled"].includes(k.status)} /></TabPanel>
           <TabPanel id="files" className="px-5 py-4"><TicketFiles number={number} who={me?.user?.id} canAdd={!["closed", "cancelled"].includes(k.status)} canRemove nameOf={(id) => user(id)?.name} /></TabPanel>
         </Tabs>

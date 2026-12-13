@@ -7,8 +7,8 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 
 | Free (AGPL, self-host or hosted) | Paid |
 |---|---|
-| Tickets, portal, knowledge base, assets (register, relationships, CSV import, impact) | Custom roles (`custom_roles`) |
-| Forms and automation rules | SCIM user provisioning (`scim`) |
+| Tickets (including CSV import and linked help articles), portal, knowledge base, assets (register, relationships, CSV import, impact) | Custom roles (`custom_roles`) |
+| Forms and automation rules; teams (create, rename, members, leads) | SCIM user provisioning (`scim`) |
 | API, MCP server, assistant with your own key | Audit export (`audit_export`) |
 | First-run setup and email and password sign-in | |
 | One sign-in provider (OIDC, Azure, Okta, Google or SAML) | Several sign-in providers (`multi_sso`) |
