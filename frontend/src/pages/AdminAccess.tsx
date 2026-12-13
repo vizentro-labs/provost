@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, LogOut, MoreHorizontal, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { Lock, LogOut, MoreHorizontal, Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -68,20 +68,30 @@ export function TeamsPage() {
   );
 }
 
+type Member = { id: string; name?: string; email?: string; kind?: string; lead?: boolean };
+
 function Members({ team, people, onDelete }: { team: Team; people: User[]; onDelete: () => void }) {
   const qc = useQueryClient();
-  const m = useQuery({ queryKey: ["team-members", team.id], queryFn: () => api<{ data: { id?: string; user_id?: string; lead?: boolean }[] }>(`/api/v1/teams/${team.id}/members`) });
-  const ids = new Set((m.data?.data ?? []).map((x) => x.user_id ?? x.id!));
+  const toast = useToast();
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState(team.name);
+  const m = useQuery({ queryKey: ["team-members", team.id], queryFn: () => api<{ data: Member[] }>(`/api/v1/teams/${team.id}/members`) });
+  const members = m.data?.data ?? [];
+  const ids = new Set(members.map((x) => x.id));
+  const rename = useMutation({
+    mutationFn: () => api(`/api/v1/teams/${team.id}`, { method: "PATCH", body: { name: newName.trim() } }),
+    onSuccess: () => { setRenaming(false); toast(`Renamed to ${newName.trim()}`); qc.invalidateQueries({ queryKey: ["teams"] }); },
+  });
   const refresh = () => { qc.invalidateQueries({ queryKey: ["team-members", team.id] }); qc.invalidateQueries({ queryKey: ["teams"] }); };
   const add = useMutation({ mutationFn: (id: string) => api(`/api/v1/teams/${team.id}/members/${id}`, { method: "PUT" }), onSuccess: refresh });
   const rem = useMutation({ mutationFn: (id: string) => api(`/api/v1/teams/${team.id}/members/${id}`, { method: "DELETE" }), onSuccess: refresh });
   const lead = useMutation({ mutationFn: (v: { id: string; lead: boolean }) => api(`/api/v1/teams/${team.id}/members/${v.id}`, { method: "PUT", body: { lead: v.lead } }), onSuccess: refresh });
-  const leads = new Set((m.data?.data ?? []).filter((x) => x.lead).map((x) => x.user_id ?? x.id!));
+  const leads = new Set(members.filter((x) => x.lead).map((x) => x.id));
   const staff = people.filter((p) => p.active && p.role !== "requester");
   return (
     <div className="border-t border-line bg-paper/50 px-4 py-4">
       <div className="mb-3 flex flex-wrap gap-2">
-        {people.filter((p) => ids.has(p.id)).map((p) => (
+        {members.map((p) => (
           <span key={p.id} className="flex items-center gap-1.5 rounded-full bg-white py-1 pl-1 pr-2 text-sm ring-1 ring-line"><Avatar name={p.name || p.email} className="h-6 w-6 text-[10px]" />{p.name || p.email}
             <button onClick={() => lead.mutate({ id: p.id, lead: !leads.has(p.id) })} aria-pressed={leads.has(p.id)} title={leads.has(p.id) ? "Team lead. Click to remove." : "Make team lead"} className={`cursor-pointer rounded-full px-1.5 text-xs font-semibold ${leads.has(p.id) ? "bg-navy text-white" : "text-mute hover:bg-paper hover:text-ink"}`}>{leads.has(p.id) ? "Lead" : "Make lead"}</button>
             <button onClick={() => rem.mutate(p.id)} aria-label={`Remove ${p.name || p.email}`} className="grid h-5 w-5 cursor-pointer place-items-center rounded-full text-mute hover:bg-red-tint hover:text-red"><X size={12} aria-hidden /></button></span>
@@ -92,8 +102,20 @@ function Members({ team, people, onDelete }: { team: Team; people: User[]; onDel
         <Select searchable className={selectCls} value="" onChange={(e) => e.target.value && add.mutate(e.target.value)} aria-label="Add a member">
           <option value="">Add a member…</option>{staff.filter((p) => !ids.has(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name || p.email}{p.kind !== "human" ? " (AI agent)" : ""}</option>)}
         </Select>
-        <Button variant="danger" size="sm" className="ml-auto" onClick={onDelete}><Trash2 size={14} aria-hidden />Delete team</Button>
+        <div className="ml-auto flex gap-2">
+          <Button size="sm" onClick={() => { setNewName(team.name); setRenaming(true); }}><Pencil size={14} aria-hidden />Rename</Button>
+          <Button variant="danger" size="sm" onClick={onDelete}><Trash2 size={14} aria-hidden />Delete team</Button>
+        </div>
       </div>
+      {renaming && (
+        <form onSubmit={(e) => { e.preventDefault(); rename.mutate(); }} className="mt-3 flex max-w-md flex-wrap items-center gap-2">
+          <Input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={100} aria-label={`New name for ${team.name}`} className="min-w-0 flex-1" />
+          <Button type="submit" variant="primary" size="sm" busy={rename.isPending} disabled={!newName.trim() || newName.trim() === team.name}>Save</Button>
+          <Button type="button" size="sm" onClick={() => setRenaming(false)}>Cancel</Button>
+          {rename.isError && <p role="alert" className="basis-full text-sm text-red">{(rename.error as ApiError).status === 409 ? "Another team already has that name." : msg(rename.error)}</p>}
+          <p className="basis-full text-[12.5px] text-mute">Tickets, members, rules and dashboards keep pointing at this team.</p>
+        </form>
+      )}
     </div>
   );
 }

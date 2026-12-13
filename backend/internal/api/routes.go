@@ -63,6 +63,7 @@ func (s *Server) routes() {
 	s.route("POST "+v+"/tokens/{id}/rotate", "", s.rotateToken)
 	s.route("GET "+v+"/teams", "teams:read", s.listTeams)
 	s.route("POST "+v+"/teams", "admin", s.createTeam)
+	s.route("PATCH "+v+"/teams/{id}", "admin", s.renameTeam)
 	s.route("DELETE "+v+"/teams/{id}", "admin", s.deleteTeam)
 	s.route("GET "+v+"/teams/{id}/members", "teams:read", s.listTeamMembers)
 	s.route("PUT "+v+"/teams/{id}/members/{user_id}", "tickets:write", s.addTeamMember) // admin or that team's lead, checked in the handler
