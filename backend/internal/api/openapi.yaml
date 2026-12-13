@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Provost API
-  version: 0.2.0
+  version: 0.3.0
   summary: Agent-first IT service management (incidents, requests, problems, changes, CMDB).
   description: |
     All endpoints (except health, metrics and this spec) require
@@ -168,7 +168,9 @@ paths:
   /api/v1/teams:
     get: { summary: List teams, responses: { '200': { description: ok } } }
     post: { summary: Create team (admin), responses: { '201': { description: created } } }
-  /api/v1/teams/{id}: { delete: { summary: Delete team (admin), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: deleted } } } }
+  /api/v1/teams/{id}:
+    patch: { summary: 'Rename a team; body {name} (admin)', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: renamed }, '409': { description: another team has that name } } }
+    delete: { summary: Delete team (admin), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: deleted } } }
   /api/v1/teams/{id}/members: { get: { summary: List members, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } } }
   /api/v1/teams/{id}/members/{user_id}:
     parameters: [{ $ref: '#/components/parameters/Id' }, { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }]
@@ -512,7 +514,10 @@ paths:
       parameters: [{ $ref: '#/components/parameters/Id' }, { name: direction, in: query, schema: { enum: [upstream, downstream], default: upstream } }, { name: depth, in: query, schema: { type: integer, minimum: 1, maximum: 10, default: 3 } }]
       responses: { '200': { description: report } }
   /api/v1/tickets/{ref}/impact: { get: { summary: Blast radius of the ticket's CI (staff; 409 no_ci if none), parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: report } } } }
-  /api/v1/licence: { get: { summary: Enterprise licence status (admin), responses: { '200': { description: status } } } }
+  /api/v1/licence:
+    get: { summary: Enterprise licence status and where the key came from (admin), responses: { '200': { description: status } } }
+    put: { summary: 'Install or replace the licence key; body {licence} (admin). 409 when PROVOST_LICENCE is set or on a community build', responses: { '200': { description: status }, '409': { description: managed by the environment, or community build }, '422': { description: key not valid or expired } } }
+    delete: { summary: Remove the console-installed licence key (admin), responses: { '200': { description: status }, '409': { description: managed by the environment, or community build } } }
   /api/v1/oauth/authorize:
     post:
       summary: Consent-UI call. A signed-in person approves an OAuth client; returns the redirect carrying a single-use code. Apps can never be granted admin, scim or inbound.
