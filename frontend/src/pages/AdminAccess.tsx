@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, UserPlus, X } from "lucide-react";
+import { Lock, LogOut, MoreHorizontal, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { List } from "@/components/ui/list";
 import { PasswordDialog } from "@/components/PasswordDialog";
 import { PasswordField } from "@/components/ui/field";
+import { SCOPES } from "@/lib/scopes";
+import { MenuButton, MenuItem } from "@/components/ui/menu";
 
 type User = { id: string; email: string; name: string; kind: string; role: string; custom_role_id: string | null; active: boolean };
 type Team = { id: string; name: string; member_count: number };
@@ -106,6 +108,12 @@ export function PeoplePage() {
   const [adding, setAdding] = useState(false);
   const [leaving, setLeaving] = useState<User | null>(null);
   const [resetting, setResetting] = useState<User | null>(null);
+  const [cutting, setCutting] = useState<User | null>(null);
+  const cut = useMutation({
+    mutationFn: (u: User) => api<{ revoked: number }>(`/api/v1/users/${u.id}/revoke-tokens`, { method: "POST" }),
+    onSuccess: (r, u) => { setCutting(null); toast(`Signed ${u.name || u.email} out everywhere (${r.revoked} ${r.revoked === 1 ? "session or token" : "sessions and tokens"} ended)`); },
+    onError: (e) => toast(msg(e)),
+  });
   const patch = useMutation({
     mutationFn: ({ id, body }: { id: string; body: object }) => api(`/api/v1/users/${id}`, { method: "PATCH", body }),
     onSuccess: () => { toast("Saved"); qc.invalidateQueries({ queryKey: ["users"] }); },
@@ -121,7 +129,7 @@ export function PeoplePage() {
         <Button variant="primary" onClick={() => setAdding(true)}><UserPlus size={15} aria-hidden />Add person</Button>
       </PageHeader>
       {users.isPending ? <Loading shape="table" label="Loading people…" /> : <Table>
-          <thead><tr><Th>Person</Th><Th>Access</Th><Th>Status</Th><Th><span className="sr-only">Password</span></Th></tr></thead>
+          <thead><tr><Th>Person</Th><Th>Access</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
           <tbody>
             {users.data?.data.map((u) => (
               <tr key={u.id}>
@@ -133,7 +141,12 @@ export function PeoplePage() {
                   </Select>
                 </Td>
                 <Td><label className="flex cursor-pointer items-center gap-2"><Checkbox checked={u.active} onChange={(e) => (e.target.checked ? patch.mutate({ id: u.id, body: { active: true } }) : setLeaving(u))} />{u.active ? "Active" : "Deactivated"}</label></Td>
-                <Td>{u.kind === "human" && <Button size="sm" onClick={() => setResetting(u)} aria-label={`Set password for ${u.name || u.email}`}>Set password</Button>}</Td>
+                <Td className="w-12 text-right">
+                  <MenuButton label={`Actions for ${u.name || u.email}`} className="grid h-8 w-8 place-items-center rounded-md text-mute hover:bg-paper hover:text-ink" trigger={<MoreHorizontal size={16} aria-hidden />}>
+                    {u.kind === "human" && <MenuItem onAction={() => setResetting(u)}><Lock size={14} aria-hidden />Set password</MenuItem>}
+                    <MenuItem onAction={() => setCutting(u)}><LogOut size={14} aria-hidden />Sign out everywhere</MenuItem>
+                  </MenuButton>
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -144,6 +157,15 @@ export function PeoplePage() {
           <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setLeaving(null)}>Keep active</Button>
             <Button variant="danger" onClick={() => { patch.mutate({ id: leaving!.id, body: { active: false } }); setLeaving(null); }}>Deactivate</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!cutting} onOpenChange={(o) => !o && setCutting(null)}>
+        <DialogContent title={`Sign ${cutting?.name || cutting?.email} out everywhere?`}>
+          <p className="text-mute">Ends every session and revokes every API token they hold, straight away. Use it when someone leaves or a device is lost. They can sign in again unless you also deactivate them.</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setCutting(null)}>Cancel</Button>
+            <Button variant="danger" busy={cut.isPending} onClick={() => cut.mutate(cutting!)}>Sign out everywhere</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -176,16 +198,6 @@ function AddPerson({ onClose, onDone }: { onClose: () => void; onDone: (n: strin
 
 // ------------------------------------------------------------------ roles
 
-const SCOPES: { id: string; label: string; hint: string }[] = [
-  { id: "tickets:read", label: "See tickets", hint: "Open and read tickets" },
-  { id: "tickets:write", label: "Work tickets", hint: "Create, assign, comment, resolve" },
-  { id: "tickets:all", label: "See every team’s tickets", hint: "Off: only their teams’ tickets and their own" },
-  { id: "reports:read", label: "Use dashboards and search", hint: "Open shared dashboards, search and filter" },
-  { id: "reports:write", label: "Build dashboards and views", hint: "Create, save and share their own" },
-  { id: "cmdb:read", label: "See configuration items", hint: "" }, { id: "cmdb:write", label: "Edit configuration items", hint: "" },
-  { id: "kb:read", label: "Read knowledge articles", hint: "" }, { id: "kb:write", label: "Write knowledge articles", hint: "" },
-  { id: "users:read", label: "List people", hint: "Needed for assignee pickers" }, { id: "teams:read", label: "List teams", hint: "" }, { id: "sla:read", label: "See SLA targets", hint: "" },
-];
 const PRESETS: { name: string; scopes: string[] }[] = [
   { name: "Team member (own teams only)", scopes: ["tickets:read", "tickets:write", "reports:read", "reports:write", "kb:read", "kb:write", "cmdb:read", "users:read", "teams:read", "sla:read"] },
   { name: "Read-only analyst", scopes: ["tickets:read", "tickets:all", "reports:read", "reports:write", "teams:read", "users:read", "sla:read"] },

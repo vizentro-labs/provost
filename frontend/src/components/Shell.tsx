@@ -99,7 +99,7 @@ export default function Shell() {
     : path.startsWith("/ticket/") ? ["Work", ticket ?? ""]
     : path.startsWith("/knowledge") ? ["Library", "Knowledge"] : path.startsWith("/cmdb") ? ["Library", "Assets"]
     : path === "/home" ? ["Work", "Dashboards"] : path === "/explore" ? ["Work", "Search"] : path === "/approvals" ? ["Work", "Approvals"] : path === "/team" ? ["Work", "My team"]
-    : path === "/new-ticket" ? ["Work", "New ticket"] : path === "/settings/alerts" ? ["Account", "Email alerts"] : ["Provost"];
+    : path === "/new-ticket" ? ["Work", "New ticket"] : path === "/settings/alerts" ? ["Account", "Email alerts"] : path === "/settings/account" ? ["Account", "Sessions and API tokens"] : ["Provost"];
 
   const rail = (
     <nav aria-label="Main" className="on-navy flex h-full w-[216px] flex-col bg-navy px-2.5 pb-2 pt-3 text-navy-ink">

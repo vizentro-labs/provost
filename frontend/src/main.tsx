@@ -25,6 +25,7 @@ import AdminNotifications from "@/pages/AdminNotifications";
 import AdminAi from "@/pages/AdminAi";
 import AdminSso from "@/pages/AdminSso";
 import MyAlerts from "@/pages/MyAlerts";
+import Account from "@/pages/Account";
 import AdminAudit from "@/pages/AdminAudit";
 import AdminConfig from "@/pages/AdminConfig";
 import AdminMonitoring from "@/pages/AdminMonitoring";
@@ -87,6 +88,7 @@ function App() {
         <Route index element={<Landing />} />
         <Route path="/home" element={<Home />} />
         <Route path="/settings/alerts" element={<MyAlerts />} />
+        <Route path="/settings/account" element={<Account />} />
         <Route path="/explore" element={<Explore />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/new-ticket" element={<NewTicketPage />} />

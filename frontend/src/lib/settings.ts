@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Bell, Bot, Gauge, KeyRound, LogIn, Puzzle, ScrollText, ShieldCheck, SlidersHorizontal, Sparkles, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, BadgeCheck, Bell, Bot, Cable, Gauge, KeyRound, LogIn, Puzzle, ScrollText, ShieldCheck, SlidersHorizontal, Sparkles, UserCog, type LucideIcon } from "lucide-react";
 
 /**
  * Admin > Settings: how this server is set up, from a platform engineer's side. Tabs, and inside a tab its pages.
@@ -14,6 +14,7 @@ export const SETTINGS: SettingsTab[] = [
       { id: "people", label: "People", icon: UserCog },
       { id: "roles", label: "Roles", icon: KeyRound },
       { id: "sign-in", label: "Sign-in providers", icon: LogIn },
+      { id: "api-access", label: "API access", icon: Cable },
       { id: "audit", label: "Audit log", icon: ScrollText },
     ],
   },
