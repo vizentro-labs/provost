@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Bell, ChevronRight, LayoutDashboard, Lock, LogOut, Search, type LucideIcon } from "lucide-react";
+import { Bell, ChevronRight, KeyRound, LayoutDashboard, Lock, LogOut, Search, type LucideIcon } from "lucide-react";
 import { PasswordDialog } from "@/components/PasswordDialog";
 import { MenuButton, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { useAuth } from "@/lib/auth";
@@ -73,6 +73,7 @@ export function AccountMenu({ tone = "light", showName, placement }: { tone?: "l
         <MenuSeparator />
         {inPortal && !isRequester && <><MenuItem onAction={() => nav("/queue")}><LayoutDashboard size={14} aria-hidden />Go to console</MenuItem><MenuSeparator /></>}
         <MenuItem onAction={() => nav(isRequester ? "/portal/alerts" : "/settings/alerts")}><Bell size={14} aria-hidden />Email alerts</MenuItem>
+        {!isRequester && <MenuItem onAction={() => nav("/settings/account")}><KeyRound size={14} aria-hidden />Sessions and API tokens</MenuItem>}
         {me?.has_password && <MenuItem onAction={() => setChanging(true)}><Lock size={14} aria-hidden />Change password</MenuItem>}
         <MenuItem onAction={signOut}><LogOut size={14} aria-hidden />Sign out</MenuItem>
       </MenuButton>

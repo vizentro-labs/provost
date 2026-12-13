@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/vizentro-labs/provost/internal/audit"
 	"github.com/vizentro-labs/provost/internal/auth"
+	"github.com/vizentro-labs/provost/internal/automation"
 	"github.com/vizentro-labs/provost/internal/db"
 	"github.com/vizentro-labs/provost/internal/httpx"
 )
@@ -53,7 +54,8 @@ func scanSA(r pgx.Row) (*serviceAccount, error) {
 }
 
 func (s *Server) listServiceAccounts(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	rows, err := s.pool.Query(r.Context(), `SELECT `+saCols+` FROM users WHERE workspace_id=$1 AND kind <> 'human' ORDER BY created_at DESC LIMIT 500`, p.WorkspaceID)
+	// The built-in automation actor is left out: it stays inactive, so nobody signs in or holds tokens as it.
+	rows, err := s.pool.Query(r.Context(), `SELECT `+saCols+` FROM users WHERE workspace_id=$1 AND kind <> 'human' AND email <> $2 ORDER BY created_at DESC LIMIT 500`, p.WorkspaceID, automation.ActorEmail)
 	if err != nil {
 		return err
 	}

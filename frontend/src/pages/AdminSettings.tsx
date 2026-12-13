@@ -13,11 +13,12 @@ import AdminNotifications from "@/pages/AdminNotifications";
 import AdminPlugins from "@/pages/AdminPlugins";
 import AdminLicence from "@/pages/AdminLicence";
 import { PeoplePage, RolesPage } from "@/pages/AdminAccess";
+import AdminApiAccess from "@/pages/AdminApiAccess";
 
 // Which screen each settings page shows. Keys are "<tab>/<page>".
 const SCREEN: Record<string, ComponentType> = {
   "general/": AdminConfig,
-  "security/people": PeoplePage, "security/roles": RolesPage, "security/sign-in": AdminSso, "security/audit": AdminAudit,
+  "security/people": PeoplePage, "security/roles": RolesPage, "security/sign-in": AdminSso, "security/api-access": AdminApiAccess, "security/audit": AdminAudit,
   "ai/assistant": AdminAi,
   "observability/performance": AdminMonitoring, "observability/metrics": AdminMetrics, "observability/notifications": AdminNotifications,
   "plugins/": AdminPlugins,
