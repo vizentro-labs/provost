@@ -20,7 +20,7 @@ An open-core IT service desk: tickets, a self-service portal, SLAs, knowledge, a
 
 Provost is a Go service backed by PostgreSQL. The React console and portal are built into the same binary, so a deployment is one process and one database.
 
-It is early software (version 0.2). The core is AGPL-3.0. A few features aimed at larger organisations are under a separate licence in `ee/`; see [Free and paid](#free-and-paid).
+It is early software (version 0.3). The core is AGPL-3.0. A few features aimed at larger organisations are under a separate licence in `ee/`; see [Free and paid](#free-and-paid).
 
 ## Installation
 
