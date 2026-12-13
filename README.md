@@ -17,7 +17,83 @@ An open-core IT service desk: tickets, a self-service portal, SLAs, knowledge, a
 
 Provost is a Go service backed by PostgreSQL. The React console and portal are built into the same binary, so a deployment is one process and one database.
 
-It is early software (version 0.1). The core is AGPL-3.0. A few features aimed at larger organisations are under a separate licence in `ee/`; see [Free and paid](#free-and-paid).
+It is early software (version 0.2). The core is AGPL-3.0. A few features aimed at larger organisations are under a separate licence in `ee/`; see [Free and paid](#free-and-paid).
+
+## Installation
+
+Provost runs as one container next to PostgreSQL. Use Docker Compose on a single machine or the Helm chart on Kubernetes. To look around first, start the demo, which comes with sample data.
+
+### Docker Compose
+
+You need Docker with Compose.
+
+```bash
+docker compose up --build
+```
+
+Open <http://localhost:8080/>. The first visit asks you to create the admin account (organisation name, your name, email and password). After that the same address is the sign-in page.
+
+> [!WARNING]
+> Until the admin account exists, whoever opens the app first can create it. This setup only listens on this machine. Finish setup and change the database password before exposing the port in `docker-compose.yml`.
+
+- Reset the admin password: `docker compose exec provost /provost set-password --email you@example.com`
+- Data lives in the `pgdata` volume. `docker compose down` keeps it; `docker compose down -v` deletes it.
+- Email, single sign-on, retention, AI and the other settings are environment variables or admin screens: see [`backend/README.md`](backend/README.md).
+
+### Kubernetes (Helm)
+
+A Helm chart is in [`charts/provost`](charts/provost). It uses the published image, `ghcr.io/vizentro-labs/provost`. To try it with a bundled database:
+
+```bash
+helm install provost charts/provost -n provost --create-namespace \
+  -f charts/provost/values-evaluation.example.yaml \
+  --set postgresql.password="$(openssl rand -hex 16)" \
+  --set secrets.SECRET_KEY="$(openssl rand -base64 32)"
+kubectl -n provost port-forward svc/provost 8080:80
+```
+
+For production, start from [`values-production.example.yaml`](charts/provost/values-production.example.yaml). The [chart README](charts/provost/README.md) covers both and the main values.
+
+### See it with demo data
+
+A second stack loads a made-up company, Harborline Logistics: about 165 people in six teams, around 900 tickets with conversations and SLA results, changes waiting for approval, forms, articles, assets, dashboards and rules.
+
+```bash
+docker compose -f docker-compose.demo.yml up --build -d    # about a minute the first time
+docker compose -f docker-compose.demo.yml down -v          # remove it
+```
+
+Open <http://localhost:8081/> and sign in with the password `provost-demo-password` as one of:
+
+| Person | Role | Email |
+| --- | --- | --- |
+| Priya Raman | Admin | `priya.raman@harborline.example` |
+| Marcus Bell | Service desk lead | `marcus.bell@harborline.example` |
+| Jo Park | Service desk agent | `jo.park@harborline.example` |
+| Sam Okafor | End user | `sam.okafor@harborline.example` |
+
+<details>
+<summary>Notes</summary>
+
+- It has its own database and only listens on this machine, because the password is public. API tokens for the same people are in `docker-compose.demo.yml`.
+- Dates are relative to when the data was loaded, so tickets drift past their targets as days pass. Reload to reset.
+- `provost seed-demo` loads the same data into any empty workspace. Run it before the server starts so automation rules do not react to the history as it is written.
+
+</details>
+
+## Free and paid
+
+Day-to-day service desk features are free. Features mainly needed by larger organisations need a licence. Details in [`docs/editions.md`](docs/editions.md).
+
+| Free (AGPL-3.0) | Paid (Provost Enterprise Licence) |
+|---|---|
+| Tickets, portal, knowledge base, assets, approvals | Custom roles |
+| Forms, routing, automation, SLAs, dashboards | SCIM user provisioning |
+| REST API, MCP server, assistant with your own AI key | Audit log export |
+| One single sign-on provider | More than one single sign-on provider |
+| Email, Slack, Teams, Discord and webhooks | |
+
+Self-hosted installs unlock paid features with a signed licence key (`PROVOST_LICENCE`), checked offline. Questions: <support@vizentro.com>.
 
 ## What it does
 
@@ -69,78 +145,6 @@ Not done yet:
 - Some things can only be managed through the API for now: API tokens and service accounts, active sessions, ticket import, and linking help articles to a ticket by hand. Teams cannot be renamed.
 - The licence key is set with an environment variable; there is no screen to install it.
 - There is no hosted version yet.
-
-## Quick start
-
-You need Docker with Compose.
-
-```bash
-docker compose up --build
-```
-
-Open <http://localhost:8080/>. The first visit asks you to create the admin account (organisation name, your name, email and password). After that the same address is the sign-in page.
-
-> [!WARNING]
-> Until the admin account exists, whoever opens the app first can create it. The quick start only listens on this machine. Finish setup and change the database password before exposing the port in `docker-compose.yml`.
-
-- Reset the admin password: `docker compose exec provost /provost set-password --email you@example.com`
-- Data lives in the `pgdata` volume. `docker compose down` keeps it; `docker compose down -v` deletes it.
-- Email, single sign-on, retention, AI and the other settings are environment variables or admin screens: see [`backend/README.md`](backend/README.md).
-
-### Kubernetes
-
-A Helm chart is in [`charts/provost`](charts/provost). It uses the published image, `ghcr.io/vizentro-labs/provost`. To try it with a bundled database:
-
-```bash
-helm install provost charts/provost -n provost --create-namespace \
-  -f charts/provost/values-evaluation.example.yaml \
-  --set postgresql.password="$(openssl rand -hex 16)" \
-  --set secrets.SECRET_KEY="$(openssl rand -base64 32)"
-kubectl -n provost port-forward svc/provost 8080:80
-```
-
-For production, start from [`values-production.example.yaml`](charts/provost/values-production.example.yaml). The [chart README](charts/provost/README.md) covers both and the main values.
-
-## Demo data
-
-A second stack loads a made-up company, Harborline Logistics: about 165 people in six teams, around 900 tickets with conversations and SLA results, changes waiting for approval, forms, articles, assets, dashboards and rules.
-
-```bash
-docker compose -f docker-compose.demo.yml up --build -d    # about a minute the first time
-docker compose -f docker-compose.demo.yml down -v          # remove it
-```
-
-Open <http://localhost:8081/> and sign in with the password `provost-demo-password` as one of:
-
-| Person | Role | Email |
-| --- | --- | --- |
-| Priya Raman | Admin | `priya.raman@harborline.example` |
-| Marcus Bell | Service desk lead | `marcus.bell@harborline.example` |
-| Jo Park | Service desk agent | `jo.park@harborline.example` |
-| Sam Okafor | End user | `sam.okafor@harborline.example` |
-
-<details>
-<summary>Notes</summary>
-
-- It has its own database and only listens on this machine, because the password is public. API tokens for the same people are in `docker-compose.demo.yml`.
-- Dates are relative to when the data was loaded, so tickets drift past their targets as days pass. Reload to reset.
-- `provost seed-demo` loads the same data into any empty workspace. Run it before the server starts so automation rules do not react to the history as it is written.
-
-</details>
-
-## Free and paid
-
-Day-to-day service desk features are free. Features mainly needed by larger organisations need a licence. Details in [`docs/editions.md`](docs/editions.md).
-
-| Free (AGPL-3.0) | Paid (Provost Enterprise Licence) |
-|---|---|
-| Tickets, portal, knowledge base, assets, approvals | Custom roles |
-| Forms, routing, automation, SLAs, dashboards | SCIM user provisioning |
-| REST API, MCP server, assistant with your own AI key | Audit log export |
-| One single sign-on provider | More than one single sign-on provider |
-| Email, Slack, Teams, Discord and webhooks | |
-
-Self-hosted installs unlock paid features with a signed licence key (`PROVOST_LICENCE`), checked offline. Questions: <support@vizentro.com>.
 
 ## Develop
 
