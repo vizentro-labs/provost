@@ -30,7 +30,7 @@ Update this file as items land.
 ## Stage 5: ecosystem
 - [x] MCP OAuth 2.1: RFC 9728/8414 discovery, dynamic client registration, auth code + PKCE (S256), rotating refresh tokens with reuse detection; MCP resources (`provost://ticket|ci|kb/...`) and prompts
 - [~] Generated SDKs: `make sdk` target + validated OpenAPI contract; generators not run here, response schemas still thin (see `sdk/README.md`)
-- [x] Helm chart (`deploy/helm/provost`): values-driven config, secrets, split API/worker, ingress, HPA, PDB; lint/render in CI, not installed on a cluster. Terraform provider was built then removed (YAGNI)
+- [x] Helm chart (`charts/provost`): values-driven config, secrets, split API/worker, ingress, HPA, PDB; lint/render in CI, not installed on a cluster. Terraform provider was built then removed (YAGNI)
 - [x] `ee/` licence gating (signed licences, grace period, `provost-licence` vendor tool); gated: custom_roles, saml, scim, audit_export.
 - [x] Admin / agent console at `/` (tickets, approvals, knowledge base, admin tables, OAuth consent); read-mostly, no admin editing yet
 

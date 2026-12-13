@@ -335,22 +335,22 @@ token to a trusted IdP integration. Not implemented: bulk, sort, ETags, enterpri
   licence (`PROVOST_LICENCE` / `PROVOST_LICENCE_FILE`) covers them. Official builds embed the vendor key with
   `-ldflags "-X .../internal/licence.VendorKey=..."`; a plain source build has no key and nothing is gated. Expired licences keep working 14 days.
   This is licence compliance, not DRM. See `../ee/README.md`; `ee/LICENSE.md` is a placeholder.
-* **Kubernetes (Helm).** `deploy/helm/provost`; every `PROVOST_*` setting is a value (`config:` for plain, `secrets:` or
+* **Kubernetes (Helm).** `charts/provost` at the repository root; every `PROVOST_*` setting is a value (`config:` for plain, `secrets:` or
   `existingSecret:` for secret). Quick start with a throwaway bundled database:
 
-      helm install provost deploy/helm/provost -n provost --create-namespace \
+      helm install provost charts/provost -n provost --create-namespace \
         --set postgresql.enabled=true --set postgresql.password=change-me \
         --set secrets.SECRET_KEY=$(openssl rand -base64 32) --set config.PUBLIC_URL=https://provost.example.com
       kubectl -n provost exec deploy/provost -- /provost bootstrap --email you@example.com
 
   First admin: set `bootstrap.enabled=true` and `bootstrap.email`, ideally with `bootstrap.tokenSecret` (a Secret holding the admin
   token); a post-install Job runs `provost bootstrap --if-empty`, which does nothing once an admin exists. `--token-env VAR` installs
-  an operator-supplied token instead of printing a generated one. Tagging `v*` publishes `ghcr.io/<owner>/provost` (workflow `image.yml`, untested).
+  an operator-supplied token instead of printing a generated one. Tagging `v*` publishes `ghcr.io/vizentro-labs/provost` (workflow `image.yml`). See `charts/provost/README.md` and `values-evaluation.example.yaml` for a quick install.
 
   Production: external PostgreSQL via `database.existingSecret`, `topology: split`, ingress, autoscaling; see
   `values-production.example.yaml`. Migrations run at pod start under a Postgres lock (`migrations.mode: auto`) or as a Helm hook
   (`hook`, needs a pre-existing database Secret). Pods run non-root with a read-only filesystem. The chart is linted and rendered
-  in CI but has not been installed on a real cluster, and no container image is published yet.
+  in CI but has not been installed on a real cluster yet.
 
 ## Measured (4 shared vCPU box, Postgres untuned: 128 MB shared_buffers, fsync on)
 

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: provost
+description: Provost service desk (console, portal, API, workers and migrations), with an optional bundled PostgreSQL for evaluation
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+home: https://github.com/vizentro-labs/provost
+sources:
+  - https://github.com/vizentro-labs/provost
