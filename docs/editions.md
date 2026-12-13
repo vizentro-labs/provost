@@ -15,7 +15,7 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 | SLAs and SLA settings screens, reports, dashboards, approvals (change approval and approvals requested on any ticket) | Support, hosting, high availability (services, not code) |
 | Notification channels (Slack, Teams, Discord, email) and signed webhooks | |
 | AI assistant with your own key, set by an admin, with its response time limit | |
-| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status, connections, plugins page |
+| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status, connections, plugins page | |
 | API access: service accounts and AI agents with tokens and key pairs, personal API tokens, sign-in sessions, signing a person out everywhere | |
 
 How it is enforced
