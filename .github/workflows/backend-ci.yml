@@ -2,7 +2,7 @@ name: backend-ci
 on:
   push:
     branches: [main]
-    paths: ["backend/**", "ee/**", ".github/workflows/backend-ci.yml"]
+    paths: ["backend/**", "ee/**", "charts/**", ".github/workflows/backend-ci.yml"]
   pull_request:
 
 permissions:
@@ -56,6 +56,9 @@ jobs:
 
   helm:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
     steps:
       - uses: actions/checkout@v7
       - uses: azure/setup-helm@v5
@@ -63,7 +66,7 @@ jobs:
           version: v3.16.4
       - name: lint and render
         run: |
-          c=deploy/helm/provost
+          c=charts/provost
           helm lint $c --set database.url=postgres://x
           helm template r $c --set database.url=postgres://x > /dev/null
           helm template r $c --set database.url=postgres://x --set topology=split --set ingress.enabled=true --set api.autoscaling.enabled=true > /dev/null

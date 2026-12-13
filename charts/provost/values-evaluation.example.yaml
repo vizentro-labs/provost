@@ -1,8 +1,8 @@
 # Example overrides for trying Provost on a cluster: one pod and a bundled PostgreSQL.
 # Not for production: the bundled database has no backups and no high availability.
 #
-#   helm install provost backend/deploy/helm/provost -n provost --create-namespace \
-#     -f backend/deploy/helm/provost/values-evaluation.example.yaml \
+#   helm install provost charts/provost -n provost --create-namespace \
+#     -f charts/provost/values-evaluation.example.yaml \
 #     --set postgresql.password="$(openssl rand -hex 16)" \
 #     --set secrets.SECRET_KEY="$(openssl rand -base64 32)"
 #   kubectl -n provost port-forward svc/provost 8080:80

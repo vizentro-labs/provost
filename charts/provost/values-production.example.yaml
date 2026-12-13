@@ -1,5 +1,5 @@
 # Example overrides for a production-style install. Copy, edit, and pass with -f.
-#   helm install provost backend/deploy/helm/provost -n provost --create-namespace -f my-values.yaml
+#   helm install provost charts/provost -n provost --create-namespace -f my-values.yaml
 #
 # Create the two Secrets first (never commit real values):
 #   kubectl -n provost create secret generic provost-db  --from-literal=PROVOST_DATABASE_URL='postgres://provost:...@pg.internal:5432/provost?sslmode=require'

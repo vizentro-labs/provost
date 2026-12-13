@@ -89,17 +89,17 @@ Open <http://localhost:8080/>. The first visit asks you to create the admin acco
 
 ### Kubernetes
 
-A Helm chart is in [`backend/deploy/helm/provost`](backend/deploy/helm/provost). It uses the published image, `ghcr.io/vizentro-labs/provost`. To try it with a bundled database:
+A Helm chart is in [`charts/provost`](charts/provost). It uses the published image, `ghcr.io/vizentro-labs/provost`. To try it with a bundled database:
 
 ```bash
-helm install provost backend/deploy/helm/provost -n provost --create-namespace \
-  -f backend/deploy/helm/provost/values-evaluation.example.yaml \
+helm install provost charts/provost -n provost --create-namespace \
+  -f charts/provost/values-evaluation.example.yaml \
   --set postgresql.password="$(openssl rand -hex 16)" \
   --set secrets.SECRET_KEY="$(openssl rand -base64 32)"
 kubectl -n provost port-forward svc/provost 8080:80
 ```
 
-For production, start from [`values-production.example.yaml`](backend/deploy/helm/provost/values-production.example.yaml). The [chart README](backend/deploy/helm/provost/README.md) covers both and the main values.
+For production, start from [`values-production.example.yaml`](charts/provost/values-production.example.yaml). The [chart README](charts/provost/README.md) covers both and the main values.
 
 ## Demo data
 
@@ -162,6 +162,7 @@ npm run build     # then rebuild the Go binary
 backend/    Go service: REST API, jobs, notifications, SLA engine, MCP, SSO, migrations
 frontend/   React, Vite, TanStack Query, React Aria and Tailwind: console and portal
 ee/         Source-available paid features (Provost Enterprise Licence)
+charts/     Helm chart for Kubernetes
 docs/       Editions and screenshots
 ```
 

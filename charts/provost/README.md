@@ -16,8 +16,8 @@ cd provost
 [`values-evaluation.example.yaml`](values-evaluation.example.yaml) runs one pod and a bundled PostgreSQL.
 
 ```bash
-helm install provost backend/deploy/helm/provost -n provost --create-namespace \
-  -f backend/deploy/helm/provost/values-evaluation.example.yaml \
+helm install provost charts/provost -n provost --create-namespace \
+  -f charts/provost/values-evaluation.example.yaml \
   --set postgresql.password="$(openssl rand -hex 16)" \
   --set secrets.SECRET_KEY="$(openssl rand -base64 32)"
 
@@ -40,14 +40,14 @@ kubectl -n provost create secret generic provost-app \
   --from-literal=PROVOST_SECRET_KEY="$(openssl rand -base64 32)" \
   --from-literal=PROVOST_SMTP_PASSWORD='...'
 
-helm install provost backend/deploy/helm/provost -n provost -f my-values.yaml
+helm install provost charts/provost -n provost -f my-values.yaml
 ```
 
 To upgrade, check out the new release tag and run `helm upgrade` with the same values file. Migrations run automatically.
 
 ## Values
 
-Every Provost setting is an environment variable named `PROVOST_*`; [`backend/README.md`](../../../README.md) lists them. In the chart, plain settings go under `config:` and secret ones under `secrets:` or in your own Secret (`existingSecret:`), without the `PROVOST_` prefix.
+Every Provost setting is an environment variable named `PROVOST_*`; [`backend/README.md`](../../backend/README.md) lists them. In the chart, plain settings go under `config:` and secret ones under `secrets:` or in your own Secret (`existingSecret:`), without the `PROVOST_` prefix.
 
 | Value | Default | What it does |
 |---|---|---|
