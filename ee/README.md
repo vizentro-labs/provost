@@ -33,5 +33,6 @@ Official builds embed the public key:
 
     go build -ldflags "-X github.com/vizentro-labs/provost/internal/licence.VendorKey=<public>" ./backend/cmd/provost
 
-Operators install the licence string with `PROVOST_LICENCE` or `PROVOST_LICENCE_FILE`.
+Operators install the licence string in the console (Admin › Settings › Licence), or with `PROVOST_LICENCE` or
+`PROVOST_LICENCE_FILE`, which take precedence.
 A plain source build has no vendor key and runs every feature unrestricted.

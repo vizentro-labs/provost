@@ -17,6 +17,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -44,26 +45,86 @@ type Payload struct {
 	MaxUsers  int       `json:"max_users,omitempty"` // 0 = unlimited; informational, not enforced here
 }
 
-// Manager answers "is this feature licensed right now?".
+// Where the installed licence came from.
+const (
+	SourceEnv     = "environment" // PROVOST_LICENCE or PROVOST_LICENCE_FILE: the console cannot change it
+	SourceConsole = "console"     // installed by an admin and stored in the database
+)
+
+// Manager answers "is this feature licensed right now?". It is safe for concurrent use: a
+// licence installed from the console replaces the current one without a restart.
 type Manager struct {
-	enforced bool
-	payload  *Payload
-	loadErr  error
-	now      func() time.Time
+	enforced  bool
+	vendorKey string
+	now       func() time.Time
+
+	mu      sync.RWMutex
+	raw     string
+	source  string
+	payload *Payload
+	loadErr error
 }
 
-// New builds a Manager. vendorKey "" means an unrestricted community build.
+// New builds a Manager. vendorKey "" means an unrestricted community build. A non-empty licence
+// here comes from the environment and takes precedence over one installed from the console.
 func New(vendorKey, licence string) *Manager {
-	m := &Manager{now: time.Now}
+	m := &Manager{now: time.Now, vendorKey: vendorKey}
 	if vendorKey == "" {
 		return m
 	}
 	m.enforced = true
-	if strings.TrimSpace(licence) == "" {
-		return m
+	if strings.TrimSpace(licence) != "" {
+		m.set(licence, SourceEnv)
 	}
-	m.payload, m.loadErr = Verify(vendorKey, licence)
 	return m
+}
+
+// FromEnvironment reports whether the licence is set on the server, so the console cannot change it.
+func (m *Manager) FromEnvironment() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.source == SourceEnv
+}
+
+// Install replaces a console-installed licence ("" removes it). It does nothing to a licence set
+// in the environment or on a community build. Call Verify first to reject a bad key.
+func (m *Manager) Install(licence string) {
+	if !m.enforced || m.FromEnvironment() {
+		return
+	}
+	licence = strings.TrimSpace(licence)
+	m.mu.RLock()
+	same := licence == m.raw
+	m.mu.RUnlock()
+	if same {
+		return
+	}
+	if licence == "" {
+		m.mu.Lock()
+		m.raw, m.source, m.payload, m.loadErr = "", "", nil, nil
+		m.mu.Unlock()
+		return
+	}
+	m.set(licence, SourceConsole)
+}
+
+func (m *Manager) set(licence, source string) {
+	p, err := Verify(m.vendorKey, licence)
+	m.mu.Lock()
+	m.raw, m.source, m.payload, m.loadErr = strings.TrimSpace(licence), source, p, err
+	m.mu.Unlock()
+}
+
+// Check verifies a licence against this build's vendor key and refuses one past its grace period.
+func (m *Manager) Check(licence string) (*Payload, error) {
+	p, err := Verify(m.vendorKey, licence)
+	if err != nil {
+		return nil, err
+	}
+	if !m.now().Before(p.ExpiresAt.Add(Grace)) {
+		return nil, errors.New("this licence expired on " + p.ExpiresAt.Format("2006-01-02"))
+	}
+	return p, nil
 }
 
 func Verify(vendorKey, licence string) (*Payload, error) {
@@ -100,6 +161,8 @@ func (m *Manager) Allows(feature string) bool {
 	if !m.enforced {
 		return true
 	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	if m.payload == nil || !slices.Contains(m.payload.Features, feature) {
 		return false
 	}
@@ -115,10 +178,14 @@ type Status struct {
 	InGrace   bool       `json:"in_grace"`
 	Expired   bool       `json:"expired"`
 	Message   string     `json:"message"`
+	Source    string     `json:"source,omitempty"` // environment or console; empty when none is installed
 }
 
 func (m *Manager) Status() Status {
 	s := Status{Enforced: m.enforced, Features: []string{}}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	s.Source = m.source
 	switch {
 	case !m.enforced:
 		s.Valid, s.Features, s.Message = true, slices.Clone(AllFeatures), "community build: no licence key compiled in, all features available"

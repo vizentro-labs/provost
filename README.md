@@ -11,6 +11,9 @@ An open-core IT service desk: tickets, a self-service portal, SLAs, knowledge, a
 
 </div>
 
+> [!NOTE]
+> A hosted version of Provost is a work in progress. For now, you run it yourself: see [Installation](#installation).
+
 <img src="docs/images/queue.png" alt="The queue with a ticket open beside it" width="100%">
 
 ## What it is
@@ -93,7 +96,7 @@ Day-to-day service desk features are free. Features mainly needed by larger orga
 | One single sign-on provider | More than one single sign-on provider |
 | Email, Slack, Teams, Discord and webhooks | |
 
-Self-hosted installs unlock paid features with a signed licence key (`PROVOST_LICENCE`), checked offline. Questions: <support@vizentro.com>.
+Self-hosted installs unlock paid features with a signed licence key, checked offline. An admin pastes it in Admin › Settings › Licence, or the server reads it from `PROVOST_LICENCE`. Questions: <support@vizentro.com>.
 
 ## What it does
 
@@ -137,14 +140,6 @@ Self-hosted installs unlock paid features with a signed licence key (`PROVOST_LI
 <td align="center"><sub>Settings</sub></td>
 </tr>
 </table>
-
-## Current state
-
-Not done yet:
-
-- Some things can only be managed through the API for now: API tokens and service accounts, active sessions, ticket import, and linking help articles to a ticket by hand. Teams cannot be renamed.
-- The licence key is set with an environment variable; there is no screen to install it.
-- There is no hosted version yet.
 
 ## Develop
 

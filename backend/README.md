@@ -332,7 +332,10 @@ token to a trusted IdP integration. Not implemented: bulk, sort, ETags, enterpri
   knowledge base, admin tables, OAuth consent. SSO return target `<PROVOST_PUBLIC_URL>/login` is allowed automatically.
   The token is kept in `sessionStorage`, so it dies with the tab.
 * **Licensing.** Enterprise features (`custom_roles`, `multi_sso`, `scim`, `audit_export`) answer `402 licence_required` unless a signed
-  licence (`PROVOST_LICENCE` / `PROVOST_LICENCE_FILE`) covers them. Official builds embed the vendor key with
+  licence covers them. An admin installs or removes it in the console (`PUT` / `DELETE /api/v1/licence`, audited); it is stored
+  in the database and every server sharing it reloads within a minute. `PROVOST_LICENCE` / `PROVOST_LICENCE_FILE`, when set,
+  take precedence and the console cannot change them: set one on a server that hosts several workspaces, since any workspace
+  admin can otherwise change the instance's licence. Official builds embed the vendor key with
   `-ldflags "-X .../internal/licence.VendorKey=..."`; a plain source build has no key and nothing is gated. Expired licences keep working 14 days.
   This is licence compliance, not DRM. See `../ee/README.md`; `ee/LICENSE.md` is a placeholder.
 * **Kubernetes (Helm).** `charts/provost` at the repository root; every `PROVOST_*` setting is a value (`config:` for plain, `secrets:` or

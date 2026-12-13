@@ -62,7 +62,7 @@ Every Provost setting is an environment variable named `PROVOST_*`; [`backend/RE
 | `config.PUBLIC_URL` | empty | The address people open. Needed for single sign-on, MCP sign-in and links in email |
 | `config.TRUST_PROXY` | unset | `"true"` only behind exactly one trusted proxy or ingress |
 | `secrets.SECRET_KEY` | empty | 24 characters or more. Encrypts stored sign-in and notification secrets |
-| `secrets.LICENCE` | unset | Licence key for paid features |
+| `secrets.LICENCE` | unset | Licence key for paid features. Optional: an admin can install it in the console instead |
 | `existingSecret` | empty | Your own Secret with `PROVOST_*` keys, instead of `secrets:` |
 | `ingress.enabled` | `false` | Create an Ingress for `ingress.host` |
 | `migrations.mode` | `auto` | `auto`: each pod migrates at start, under a database lock. `hook`: a Job migrates before install and upgrade; needs `database.existingSecret` |

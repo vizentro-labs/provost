@@ -134,16 +134,20 @@ func (mo *Monitor) Sample(m *Metrics, now time.Time) {
 	}
 }
 
-// RunMonitor samples once a minute until ctx ends. Call it once per API process.
+// RunMonitor samples once a minute, and reloads a console-installed licence, until ctx ends. Call it once per API process.
 func (s *Server) RunMonitor(ctx context.Context) {
 	t := time.NewTicker(sampleEvery)
 	defer t.Stop()
+	lt := time.NewTicker(licenceReloadEvery) // pick up a licence another replica installed
+	defer lt.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
 			s.monitor.Sample(s.metrics, now)
+		case <-lt.C:
+			s.loadLicence(ctx)
 		}
 	}
 }
