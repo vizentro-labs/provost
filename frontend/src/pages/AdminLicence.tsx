@@ -1,11 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loading } from "@/components/ui/skeleton";
 import { CheckCircle2, CircleSlash, TriangleAlert } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page";
 import { List } from "@/components/ui/list";
 
-type Status = { enforced: boolean; valid: boolean; customer?: string; features: string[]; expires_at?: string; in_grace: boolean; expired: boolean; message: string };
+type Status = { enforced: boolean; valid: boolean; customer?: string; features: string[]; expires_at?: string; in_grace: boolean; expired: boolean; message: string; source?: "environment" | "console" };
 
 const PAID: { id: string; label: string; what: string }[] = [
   { id: "custom_roles", label: "Custom roles", what: "Define your own roles and permissions beyond Admin, Agent and Requester." },
@@ -30,7 +34,7 @@ export default function AdminLicence() {
             {state.ok ? <CheckCircle2 size={16} aria-hidden /> : <TriangleAlert size={16} aria-hidden />}{state.text}
           </p>
           {s.expires_at && <p className="mb-1 text-sm text-mute">{s.expired ? "Expired" : "Expires"} {new Date(s.expires_at).toLocaleDateString()}</p>}
-          {s.message && s.enforced && <p className="mb-1 text-sm text-mute">{s.message}</p>}
+          {s.enforced && !state.ok && s.message && s.message !== "no licence installed" && <p className="mb-1 text-sm text-mute">{s.message[0]!.toUpperCase() + s.message.slice(1)}.</p>}
           <h2 className="mb-2 mt-8 text-sm font-semibold text-mute">Paid features</h2>
           <List className="max-w-2xl">
             {PAID.map((f) => {
@@ -43,14 +47,60 @@ export default function AdminLicence() {
               );
             })}
           </List>
-          {s.enforced && (
-            <>
-              <h2 className="mb-2 mt-8 text-sm font-semibold text-mute">Install or renew a key</h2>
-              <p className="max-w-2xl text-sm">Set the key on the server as <code className="rounded bg-paper px-1">PROVOST_LICENCE</code> (the key itself) or <code className="rounded bg-paper px-1">PROVOST_LICENCE_FILE</code> (a path to a file holding it), then restart. The key is checked on the server without contacting anyone.</p>
-            </>
-          )}
+          {s.enforced && <KeyForm status={s} />}
         </>
       )}
     </div>
+  );
+}
+
+/** Install, replace or remove the licence key, unless the server sets it in its environment. */
+function KeyForm({ status }: { status: Status }) {
+  const qc = useQueryClient();
+  const id = useId();
+  const [key, setKey] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const done = (next: Status) => { qc.setQueryData(["licence"], next); setKey(""); };
+  const install = useMutation({ mutationFn: () => api<Status>("/api/v1/licence", { method: "PUT", body: { licence: key } }), onSuccess: done });
+  const remove = useMutation({ mutationFn: () => api<Status>("/api/v1/licence", { method: "DELETE" }), onSuccess: (n) => { done(n); setRemoving(false); } });
+  const err = install.error instanceof ApiError ? install.error.errors?.licence ?? install.error.message : install.error?.message;
+  const note = err ? `${err[0]!.toUpperCase()}${err.slice(1)}.` : "Paste the whole key. It is checked on this server; nothing is sent anywhere.";
+
+  if (status.source === "environment") {
+    return (
+      <>
+        <h2 className="mb-2 mt-8 text-sm font-semibold text-mute">Licence key</h2>
+        <p className="max-w-2xl text-sm">This key is set on the server with <code className="rounded bg-paper px-1">PROVOST_LICENCE</code> or <code className="rounded bg-paper px-1">PROVOST_LICENCE_FILE</code>, so it can't be changed here. To renew it, update the variable and restart the server.</p>
+      </>
+    );
+  }
+  const installed = status.source === "console";
+  return (
+    <>
+      <h2 className="mb-2 mt-8 text-sm font-semibold text-mute">{installed ? "Renew or replace the key" : "Install a key"}</h2>
+      <form className="flex max-w-2xl flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (key.trim()) install.mutate(); }}>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={id} className="text-sm font-semibold">Licence key</label>
+          <Textarea id={id} value={key} onChange={(e) => setKey(e.target.value)} spellCheck={false} autoComplete="off" rows={4}
+            className={`font-mono text-[12.5px] break-all ${err ? "border-red" : ""}`} aria-invalid={!!err} aria-describedby={`${id}-note`} />
+          <p id={`${id}-note`} className={`text-sm ${err ? "text-red" : "text-mute"}`}>{note}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button type="submit" variant="primary" busy={install.isPending} disabled={!key.trim()}>{installed ? "Replace key" : "Install key"}</Button>
+          {installed && <Button type="button" variant="danger" onClick={() => setRemoving(true)}>Remove key</Button>}
+        </div>
+        <p className="text-sm text-mute">Every server that shares this database picks up the change within a minute. You can also set the key on the server with <code className="rounded bg-paper px-1">PROVOST_LICENCE</code>; a key set there takes precedence.</p>
+      </form>
+      <Dialog open={removing} onOpenChange={(o) => !o && setRemoving(false)}>
+        <DialogContent title="Remove the licence key?">
+          <p className="text-mute">Paid features turn off straight away for everyone. Your data and settings stay, and the features come back when you install a key again.</p>
+          {remove.isError && <p role="alert" className="mt-2 text-sm text-red">{remove.error.message}</p>}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setRemoving(false)}>Keep key</Button>
+            <Button variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>Remove key</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

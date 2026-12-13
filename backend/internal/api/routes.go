@@ -123,10 +123,9 @@ func (s *Server) routes() {
 	s.route("PUT "+v+"/settings/ai", "admin", s.putAISettings)
 	s.route("DELETE "+v+"/settings/ai", "admin", s.deleteAISettings)
 	s.route("POST "+v+"/settings/ai/test", "admin", s.testAISettings)
-	s.route("GET "+v+"/licence", "admin", func(w http.ResponseWriter, r *http.Request, _ *auth.Principal) error {
-		httpx.WriteJSON(w, 200, s.lic.Status())
-		return nil
-	})
+	s.route("GET "+v+"/licence", "admin", s.getLicence)
+	s.route("PUT "+v+"/licence", "admin", s.putLicence)
+	s.route("DELETE "+v+"/licence", "admin", s.deleteLicence)
 
 	// SCIM 2.0 provisioning (token with the scim scope).
 	const sc = "/scim/v2"

@@ -15,12 +15,13 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 | SLAs and SLA settings screens, reports, dashboards, approvals (change approval and approvals requested on any ticket) | Support, hosting, high availability (services, not code) |
 | Notification channels (Slack, Teams, Discord, email) and signed webhooks | |
 | AI assistant with your own key, set by an admin, with its response time limit | |
-| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status, connections, plugins page | |
+| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status and key installation, connections, plugins page | |
 | API access: service accounts and AI agents with tokens and key pairs, personal API tokens, sign-in sessions, signing a person out everywhere | |
 
 How it is enforced
 - **Hosted service (not running yet):** plan tiers decide who gets the paid features; no key needed.
-- **Self-install:** a signed licence key (`PROVOST_LICENCE`), checked offline. Official builds embed the vendor
+- **Self-install:** a signed licence key, checked offline. An admin installs it in Admin › Settings › Licence, or the server
+  reads it from `PROVOST_LICENCE`, which takes precedence. Official builds embed the vendor
   key; a plain source build has no key and runs everything unrestricted (the licence terms, not the code,
   forbid production use of the `ee_*` files without a key).
 - The one-provider limit is the lightest lock (its call site is AGPL). Treat it as a commercial signal, not DRM.

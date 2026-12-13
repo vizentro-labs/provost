@@ -90,6 +90,9 @@ func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server
 		key = licence.VendorKey
 	}
 	s.lic = licence.New(key, cfg.Licence)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	s.loadLicence(ctx)
+	cancel()
 	if !s.lic.Enforced() {
 		log.Info("licence: community build, enterprise features are not gated")
 	} else if st := s.lic.Status(); !st.Valid {
