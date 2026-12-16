@@ -19,7 +19,7 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 | API access: service accounts and AI agents with tokens and key pairs, personal API tokens, sign-in sessions, signing a person out everywhere | |
 
 How it is enforced
-- **Hosted service (not running yet):** plan tiers decide who gets the paid features; no key needed.
+- **Hosted service** ([provostdesk.com](https://provostdesk.com/#pricing)): the plan decides who gets the paid features (Business and Enterprise); no key needed.
 - **Self-install:** a signed licence key, checked offline. An admin installs it in Admin › Settings › Licence, or the server
   reads it from `PROVOST_LICENCE`, which takes precedence. Official builds embed the vendor
   key; a plain source build has no key and runs everything unrestricted (the licence terms, not the code,
