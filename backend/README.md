@@ -44,6 +44,7 @@ Configuration (environment): `PROVOST_DATABASE_URL` (required), `PROVOST_ADDR`,
 Single sign-on: `PROVOST_PUBLIC_URL` (external base URL), `PROVOST_SECRET_KEY` (>= 24 chars, encrypts
 client secrets), `PROVOST_SSO_RETURN_URLS` (front-end URLs allowed as `return_to`), `PROVOST_SESSION_TTL`
 (default 8h), `PROVOST_TRUST_PROXY` (true only behind exactly one trusted proxy: makes `X-Forwarded-For`'s last entry the client address, which token IP allowlists and audit use),
+`PROVOST_CLIENT_IP_HEADER` (a header your platform's proxy always overwrites with the client address, such as `Fly-Client-IP` on Fly.io; takes priority over `PROVOST_TRUST_PROXY`; set it only when every request passes that proxy),
 `PROVOST_DEFAULT_TOKEN_DAYS` (90) / `PROVOST_MAX_TOKEN_DAYS` (365) token lifetime policy, `PROVOST_ASSERTION_TOKEN_TTL` (15m, key-pair sessions). MCP: `PROVOST_MCP_ENABLED` (default true), `PROVOST_MCP_ALLOWED_ORIGINS`.
 
 ## Who sees what: dashboards, saved views and team visibility
@@ -205,7 +206,8 @@ like anyone else. Deactivate with `PATCH {"active": false}`.
 lifetime 90 days, hard cap 365 (configurable), scopes can only narrow the owner's role, never exceed the creator's,
 optional `allowed_cidrs` source-address allowlist, `POST /tokens/{id}/rotate {"grace_minutes": 10}` issues a replacement
 with the same settings and lets the old token overlap briefly. `kind` is `pat` (human) or `service`. IP allowlists use the real peer
-address; `X-Forwarded-For` is ignored unless `PROVOST_TRUST_PROXY=true`.
+address; `X-Forwarded-For` is ignored unless `PROVOST_TRUST_PROXY=true`, and both give way to `PROVOST_CLIENT_IP_HEADER` when set.
+When `PROVOST_PUBLIC_URL` starts with `https://`, every response carries `Strict-Transport-Security: max-age=31536000`.
 
 **Key-pair authentication** (RFC 7523 JWT bearer): no shared secret on the wire.
 Register a public key (`POST /service-accounts/{id}/keys` with a PEM `public_key`, or `{"generate": true}` to have the server

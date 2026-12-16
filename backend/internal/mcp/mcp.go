@@ -55,8 +55,11 @@ type Server struct {
 	Version        string
 	// ResourceMetadata returns the URL of the OAuth protected-resource metadata, advertised on 401.
 	ResourceMetadata func(r *http.Request) string
-	tools            []Tool
-	byName           map[string]*Tool
+	// ClientIPHeader, when set, is forwarded to tool calls like X-Forwarded-For
+	// (PROVOST_CLIENT_IP_HEADER); the REST layer decides whether to trust it.
+	ClientIPHeader string
+	tools          []Tool
+	byName         map[string]*Tool
 }
 
 func New(inner http.Handler, authn func(*http.Request) (*Identity, error), origins []string, version string) *Server {
@@ -346,6 +349,7 @@ func (s *Server) call(r *http.Request, t *Tool, args map[string]any) map[string]
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 		inner.Header.Set("X-Forwarded-For", xff)
 	}
+	s.forwardClientIP(r, inner)
 	if rid := r.Header.Get("X-Request-ID"); rid != "" {
 		inner.Header.Set("X-Request-ID", rid)
 	}
@@ -375,4 +379,14 @@ func (s *Server) call(r *http.Request, t *Tool, args map[string]any) map[string]
 		}
 	}
 	return res
+}
+
+// forwardClientIP copies the platform client-IP header (if configured) to an inner request.
+func (s *Server) forwardClientIP(from, to *http.Request) {
+	if s.ClientIPHeader == "" {
+		return
+	}
+	if v := from.Header.Get(s.ClientIPHeader); v != "" {
+		to.Header.Set(s.ClientIPHeader, v)
+	}
 }
