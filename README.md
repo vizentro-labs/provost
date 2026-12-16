@@ -11,8 +11,7 @@ An open-core IT service desk: tickets, a self-service portal, SLAs, knowledge, a
 
 </div>
 
-> [!NOTE]
-> A hosted version of Provost is a work in progress. For now, you run it yourself: see [Installation](#installation).
+Run it yourself (see [Installation](#installation)), or let us run it for you: hosted plans start at $149 a month, at [provostdesk.com](https://provostdesk.com/#pricing).
 
 <img src="docs/images/queue.png" alt="The queue with a ticket open beside it" width="100%">
 
