@@ -51,6 +51,7 @@ func (s *Server) readResource(r *http.Request, id *Identity, uri string) (map[st
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			inner.Header.Set("X-Forwarded-For", xff)
 		}
+		s.forwardClientIP(r, inner)
 		inner.RemoteAddr = r.RemoteAddr
 		rec := httptest.NewRecorder()
 		s.Inner.ServeHTTP(rec, inner)

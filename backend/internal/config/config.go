@@ -43,6 +43,7 @@ type Config struct {
 	SSOReturnURLs        []string
 	SessionTTL           time.Duration
 	TrustProxy           bool          // honour X-Forwarded-For (one trusted proxy)
+	ClientIPHeader       string        // header a platform proxy always sets to the client address (e.g. Fly-Client-IP); wins over TrustProxy
 	MaxTokenDays         int           // cap on API token lifetime (0 = unlimited)
 	DefaultTokenDays     int           // lifetime when the caller gives none
 	AssertionTTL         time.Duration // lifetime of tokens issued for key-pair logins
@@ -85,6 +86,7 @@ func Load() (*Config, error) {
 		SSOReturnURLs:        splitList(os.Getenv("PROVOST_SSO_RETURN_URLS")),
 		SessionTTL:           dur("PROVOST_SESSION_TTL", 8*time.Hour),
 		TrustProxy:           strings.EqualFold(os.Getenv("PROVOST_TRUST_PROXY"), "true"),
+		ClientIPHeader:       strings.TrimSpace(os.Getenv("PROVOST_CLIENT_IP_HEADER")),
 		MaxTokenDays:         num("PROVOST_MAX_TOKEN_DAYS", 365),
 		DefaultTokenDays:     num("PROVOST_DEFAULT_TOKEN_DAYS", 90),
 		AssertionTTL:         dur("PROVOST_ASSERTION_TOKEN_TTL", 15*time.Minute),

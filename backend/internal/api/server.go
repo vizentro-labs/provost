@@ -181,11 +181,18 @@ func (s *Server) route(pattern, scope string, h handler) {
 	})
 }
 
-// clientIP is the caller's address. X-Forwarded-For is honoured only when
-// PROVOST_TRUST_PROXY=true (exactly one trusted proxy in front, which appends
+// clientIP is the caller's address. With PROVOST_CLIENT_IP_HEADER set, it is that
+// header's value: for platforms whose proxy always overwrites it (Fly-Client-IP on
+// Fly.io), so a client can't forge it. Otherwise X-Forwarded-For is honoured only
+// when PROVOST_TRUST_PROXY=true (exactly one trusted proxy in front, which appends
 // the address it saw as the LAST entry; earlier entries are client-supplied and
 // forgeable). Token IP allowlists depend on this being right.
 func (s *Server) clientIP(r *http.Request) string {
+	if s.cfg.ClientIPHeader != "" {
+		if v := strings.TrimSpace(r.Header.Get(s.cfg.ClientIPHeader)); net.ParseIP(v) != nil {
+			return v
+		}
+	}
 	if s.cfg.TrustProxy {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			parts := strings.Split(xff, ",")
@@ -205,7 +212,20 @@ func (s *Server) Handler() http.Handler {
 	h = s.withTimeout(h)
 	h = s.withMetricsAndLog(h)
 	h = s.withRecover(h)
+	h = s.withHSTS(h)
 	return h
+}
+
+// withHSTS tells browsers to use HTTPS only, when the server is published over HTTPS.
+// Plain-HTTP installs (local trials) never send it: it would lock browsers out.
+func (s *Server) withHSTS(next http.Handler) http.Handler {
+	if !strings.HasPrefix(strings.ToLower(s.cfg.PublicURL), "https://") {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) withRecover(next http.Handler) http.Handler {
@@ -311,6 +331,7 @@ func (s *Server) mountMCP() {
 		return &mcp.Identity{Scopes: p.Scopes}, nil
 	}, s.cfg.MCPAllowedOrigins, "1")
 	m.ResourceMetadata = func(r *http.Request) string { return s.baseURL(r) + "/.well-known/oauth-protected-resource/mcp" }
+	m.ClientIPHeader = s.cfg.ClientIPHeader
 	s.mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
 		if ri, ok := r.Context().Value(routeKey{}).(*routeInfo); ok {
 			ri.pattern = "POST /mcp"
