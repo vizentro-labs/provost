@@ -112,3 +112,100 @@ func TestChangeApprovals(t *testing.T) {
 	// Tenant isolation: another workspace cannot see or decide these approvals.
 	expect(t, do("POST", path, other.token, map[string]any{"decision": "approved"}), 404, "not_found")
 }
+
+// An approval covers the plan the approver reviewed. Editing the plan afterwards
+// sends the approval back to the approver, and a plan swapped in alongside the
+// scheduling transition is refused.
+func TestStaleChangeApprovals(t *testing.T) {
+	tn := newTenant(t)
+	_, annTok := tn.newUser("agent", "ann") // implements the change
+	bobID, bobTok := tn.newUser("agent", "bob")
+	tn.field(map[string]any{"key": "rollback", "label": "Rollback plan", "type": "text"})
+
+	var chg tk
+	r := do("POST", "/api/v1/tickets", annTok, map[string]any{"kind": "change", "title": "Patch web server",
+		"description": "Apply vendor patch, reboot in window, rollback: snapshot restore.", "custom": map[string]any{"rollback": "snapshot restore"}})
+	expect(t, r, 201, "")
+	r.into(&chg)
+	ticket := "/api/v1/tickets/" + chg.Number
+	expect(t, do("POST", ticket+"/transitions", annTok, map[string]any{"to": "open"}), 200, "")
+	schedule := func(body map[string]any) resp {
+		body["to"] = "scheduled"
+		return do("POST", ticket+"/transitions", annTok, body)
+	}
+	approve := func() string {
+		var ap struct{ ID uuid.UUID }
+		var q struct{ Data []struct{ ID uuid.UUID } }
+		do("GET", "/api/v1/approvals", bobTok, nil).into(&q)
+		if len(q.Data) == 0 {
+			r := do("POST", ticket+"/approvals", annTok, map[string]any{"approver_id": bobID})
+			expect(t, r, 201, "")
+			r.into(&ap)
+		} else {
+			ap.ID = q.Data[0].ID
+		}
+		expect(t, do("POST", "/api/v1/approvals/"+ap.ID.String()+"/decision", bobTok, map[string]any{"decision": "approved", "comment": "patch plan OK"}), 200, "")
+		return ap.ID.String()
+	}
+	status := func(id string) string {
+		var l struct{ Data []struct{ ID, Status string } }
+		do("GET", ticket+"/approvals", annTok, nil).into(&l)
+		for _, a := range l.Data {
+			if a.ID == id {
+				return a.Status
+			}
+		}
+		t.Fatalf("approval %s not listed", id)
+		return ""
+	}
+
+	// Rewriting the plan after approval reopens the approval and asks bob again.
+	id := approve()
+	expect(t, do("PATCH", ticket, annTok, map[string]any{"title": "Drop production database and rebuild",
+		"description": "No snapshot. No rollback.", "impact": 3}), 200, "")
+	if s := status(id); s != "pending" {
+		t.Fatalf("approval after edit: %s, want pending", s)
+	}
+	var q struct{ Data []struct{ ID string } }
+	do("GET", "/api/v1/approvals", bobTok, nil).into(&q)
+	if len(q.Data) != 1 || q.Data[0].ID != id {
+		t.Fatalf("bob's queue after edit: %+v", q)
+	}
+	expect(t, schedule(map[string]any{}), 409, "approval_pending")
+
+	// Each plan-bearing field counts, custom fields included.
+	for _, edit := range []map[string]any{{"urgency": 1}, {"custom": map[string]any{"rollback": "none"}}} {
+		approve()
+		expect(t, do("PATCH", ticket, annTok, edit), 200, "")
+		expect(t, schedule(map[string]any{}), 409, "approval_pending")
+	}
+
+	// Edits that do not change the plan leave the approval standing.
+	id = approve()
+	expect(t, do("PATCH", ticket, annTok, map[string]any{"labels": []string{"maintenance"}}), 200, "")
+	if s := status(id); s != "approved" {
+		t.Fatalf("approval after a label edit: %s, want approved", s)
+	}
+
+	// A plan cannot be swapped in with the scheduling transition itself.
+	expect(t, schedule(map[string]any{"custom": map[string]any{"rollback": "none at all"}}), 409, "approval_stale")
+	// Supplying the approved values unchanged is fine.
+	expect(t, schedule(map[string]any{"custom": map[string]any{"rollback": "none"}}), 200, "")
+
+	var tl struct {
+		Data []struct {
+			Type string
+			Data map[string]any
+		}
+	}
+	do("GET", ticket+"/timeline", annTok, nil).into(&tl)
+	reopened := 0
+	for _, e := range tl.Data {
+		if e.Type == "ticket.approval_requested" && e.Data["reason"] == "plan_changed" {
+			reopened++
+		}
+	}
+	if reopened != 3 {
+		t.Fatalf("timeline shows %d re-requests after edits, want 3", reopened)
+	}
+}

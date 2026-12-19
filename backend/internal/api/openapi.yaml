@@ -476,7 +476,7 @@ paths:
   /api/v1/tickets/{ref}/approvals:
     parameters: [{ $ref: '#/components/parameters/Ref' }]
     get: { summary: Approvals on a ticket, responses: { '200': { description: ok } } }
-    post: { summary: "Request approval from a user. Changes cannot move open to scheduled without one (409 approval_required, approval_pending, approval_rejected)", responses: { '201': { description: created } } }
+    post: { summary: "Request approval from a user. Changes cannot move open to scheduled without one (409 approval_required, approval_pending, approval_rejected, approval_stale). Editing the plan after a decision puts the approval back to pending", responses: { '201': { description: created } } }
   /api/v1/kb/articles:
     get:
       summary: List or search articles. q ranks by relevance (no cursor); otherwise newest first. Requesters only see published, audience=all articles.

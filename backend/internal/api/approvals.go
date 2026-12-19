@@ -196,7 +196,9 @@ func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request, p *auth.
 		if status != "pending" {
 			return httpx.Conflict("already_decided", "this approval is already "+status)
 		}
-		if _, err := tx.Exec(r.Context(), `UPDATE ticket_approvals SET status=$3, comment=CASE WHEN $4 <> '' THEN $4 ELSE comment END, decided_at=now() WHERE workspace_id=$1 AND id=$2`,
+		if _, err := tx.Exec(r.Context(), `UPDATE ticket_approvals a SET status=$3, comment=CASE WHEN $4 <> '' THEN $4 ELSE a.comment END, decided_at=now(),
+			       plan_hash = ticket_plan_hash(t.title, t.description, t.impact, t.urgency, t.ci_id, t.category, t.custom)
+			FROM tickets t WHERE t.workspace_id = a.workspace_id AND t.id = a.ticket_id AND a.workspace_id=$1 AND a.id=$2`,
 			p.WorkspaceID, id, in.Decision, in.Comment); err != nil {
 			return err
 		}
