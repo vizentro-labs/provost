@@ -741,6 +741,9 @@ func (s *Service) Update(ctx context.Context, p *auth.Principal, ref string, in 
 		if err := s.record(ctx, tx, p, upd, "ticket.updated", map[string]any{"changes": changes}); err != nil {
 			return err
 		}
+		if err := s.reopenApprovals(ctx, tx, p, upd); err != nil {
+			return err
+		}
 		if upd.Priority != cur.Priority {
 			if err := sla.Apply(ctx, tx, upd.slaRef()); err != nil {
 				return err
@@ -786,11 +789,6 @@ func (s *Service) Transition(ctx context.Context, p *auth.Principal, ref string,
 		if p.IsRequester() && !RequesterMayTransition(cur.Status, in.To) {
 			return httpx.Forbidden("requesters may only cancel, accept or reopen their own tickets")
 		}
-		if cur.Kind == Change && in.To == Scheduled {
-			if err := checkApprovals(ctx, tx, cur); err != nil {
-				return err
-			}
-		}
 		if in.To == Resolved && (in.Resolution == nil || strings.TrimSpace(*in.Resolution) == "") && cur.Resolution == nil {
 			return httpx.Invalid(map[string]string{"resolution": "required when resolving a ticket"})
 		}
@@ -822,6 +820,13 @@ func (s *Service) Transition(ctx context.Context, p *auth.Principal, ref string,
 			}
 			if len(errs) > 0 {
 				return httpx.Invalid(errs)
+			}
+		}
+		// The approval gate runs on the custom fields this call leaves the change
+		// with, so a plan cannot be swapped in alongside the transition.
+		if cur.Kind == Change && in.To == Scheduled {
+			if err := checkApprovals(ctx, tx, cur, custom); err != nil {
+				return err
 			}
 		}
 		now := time.Now()
