@@ -267,3 +267,45 @@ func TestOAuthClientCannotObtainPersonalTokens(t *testing.T) {
 	expect(t, do("POST", "/api/v1/tokens/"+pat.Meta.ID+"/rotate", app, nil), 403, "forbidden")
 	expect(t, do("POST", "/api/v1/tokens/"+pat.Meta.ID+"/rotate", annTok, nil), 201, "")
 }
+
+// An admin holds the single scope "admin", which implies the others. They can connect an app like
+// anyone else, and the app still gets no administrative power.
+func TestAdminCanConnectAnApp(t *testing.T) {
+	tn := newTenant(t)
+	scopes := func(tok string) string {
+		var me struct{ Scopes []string }
+		r := do("GET", "/api/v1/me", tok, nil)
+		expect(t, r, 200, "")
+		r.into(&me)
+		return strings.Join(me.Scopes, " ")
+	}
+
+	app := tn.oauthToken(tn.token, "tickets:read tickets:write")
+	if got := scopes(app); got != "tickets:read tickets:write" {
+		t.Fatalf("asked for two scopes, got %q", got)
+	}
+	expect(t, do("POST", "/api/v1/tickets", app, map[string]any{"title": "from the app"}), 201, "")
+	expect(t, do("GET", "/api/v1/cis", app, nil), 403, "forbidden")
+	expect(t, do("GET", "/api/v1/audit", app, nil), 403, "forbidden")
+	expect(t, do("POST", "/api/v1/tokens", app, map[string]any{"name": "copy"}), 403, "forbidden")
+
+	// Asking for nothing in particular gives read access only.
+	if got := scopes(tn.oauthToken(tn.token, "")); got != "tickets:read cmdb:read users:read teams:read sla:read kb:read reports:read" {
+		t.Fatalf("default scopes: %q", got)
+	}
+
+	// A narrow token of an admin cannot hand out more than it holds.
+	if got := scopes(tn.oauthToken(tn.mintToken(tn.admin, []string{"tickets:read"}), "tickets:read tickets:write")); got != "tickets:read" {
+		t.Fatalf("from a narrow token: %q", got)
+	}
+
+	// The administration scopes stay out of reach, also next to an ordinary one.
+	var cl struct {
+		ClientID string `json:"client_id"`
+	}
+	tn.must201("POST", "/oauth/register", "", map[string]any{"client_name": "Greedy", "redirect_uris": []string{"http://127.0.0.1/cb"}}, &cl)
+	for _, sc := range []string{"admin", "scim", "inbound"} {
+		expect(t, do("POST", "/api/v1/oauth/authorize", tn.token, map[string]any{"client_id": cl.ClientID, "redirect_uri": "http://127.0.0.1/cb",
+			"scope": "tickets:read " + sc, "code_challenge": strings.Repeat("c", 43), "code_challenge_method": "S256"}), 422, "validation_failed")
+	}
+}

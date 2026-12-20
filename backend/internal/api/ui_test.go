@@ -6,9 +6,12 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/vizentro-labs/provost/internal/api"
 )
 
 func TestConsoleServedWithStrictHeaders(t *testing.T) {
+	api.ResetOAuthLimit()
 	for _, path := range []string{"/", "/oauth/consent?client_id=x", "/login", "/admin", "/admin/people", "/portal/f/vpn", "/ui/admin"} {
 		res, err := http.Get(srv.URL + path)
 		if err != nil {

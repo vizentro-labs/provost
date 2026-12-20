@@ -289,8 +289,8 @@ func (s *Server) oauthApprove(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			return httpx.Invalid(map[string]string{"scope": "scope " + sc + " cannot be granted to apps"})
 		}
 	}
-	for _, sc := range p.Scopes {
-		if slices.Contains(oauthDeniedScopes, sc) {
+	for _, sc := range auth.AllScopes { // not p.Scopes: an admin holds only "admin", which implies the rest
+		if slices.Contains(oauthDeniedScopes, sc) || !p.Has(sc) {
 			continue
 		}
 		if len(want) == 0 || slices.Contains(want, sc) {
