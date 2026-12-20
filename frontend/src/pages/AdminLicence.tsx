@@ -15,7 +15,11 @@ const PAID: { id: string; label: string; what: string }[] = [
   { id: "custom_roles", label: "Custom roles", what: "Define your own roles and permissions beyond Admin, Agent and Requester." },
   { id: "multi_sso", label: "More than one sign-in provider", what: "Connect a second identity provider. One provider is always free." },
   { id: "scim", label: "SCIM provisioning", what: "Create and deactivate people automatically from your identity provider." },
-  { id: "audit_export", label: "Audit log export", what: "Download the audit log as a file for your auditors." },
+  { id: "audit_export", label: "Audit log export and streaming", what: "Download the audit log as a file, or send it to your SIEM as it is written." },
+  { id: "agent_governance", label: "Agent policies", what: "Decide what AI agents may do, approve their actions, set limits, and see and trace what they did. Pausing all agents is free." },
+  { id: "branding", label: "Branding", what: "Your own name, colour and logo." },
+  { id: "data_export", label: "Scheduled data export", what: "Your records as Parquet files in your own storage every day. Downloading everything is free." },
+  { id: "asset_sync", label: "Asset sync", what: "Keep assets up to date from Microsoft Intune." },
 ];
 
 /** Admin: which edition this server runs and which paid features are unlocked. */

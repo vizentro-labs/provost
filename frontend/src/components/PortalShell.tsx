@@ -2,7 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { AccountMenu } from "@/components/AppHeader";
-import { Logo } from "@/components/Logo";
+import { Brand } from "@/components/Brand";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -36,8 +36,8 @@ export default function PortalShell() {
       <a href="#main" className="skip">Skip to content</a>
       <header className={cn("on-navy shrink-0 bg-navy text-white", !home && "border-b border-navy-line")}>
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-5">
-          <NavLink to="/portal" className="flex items-center gap-2 text-[15px] font-bold tracking-[-0.01em]" aria-label="Provost help home">
-            <Logo className="h-6 w-6 text-white" />Provost
+          <NavLink to="/portal" className="flex items-center gap-2 text-[15px] font-bold tracking-[-0.01em]" aria-label="Help home">
+            <Brand markClass="text-white" />
           </NavLink>
           <nav aria-label="Help" className="hidden items-center md:flex">{links()}</nav>
           <div className="ml-auto flex items-center gap-2">

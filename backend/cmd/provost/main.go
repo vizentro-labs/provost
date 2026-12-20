@@ -152,6 +152,7 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if cfg.Role == "all" || cfg.Role == "api" {
 		apiServer := api.NewServer(cfg, pool, log)
 		go apiServer.RunMonitor(ctx)
+		defer apiServer.Close()
 		srv := &http.Server{
 			Addr: cfg.Addr, Handler: apiServer.Handler(),
 			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second,
@@ -417,6 +418,10 @@ func rekey(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 		{"sso_providers", "id", "client_secret_enc"},
 		{"notification_channels", "id", "url_enc"},
 		{"workspace_ai", "workspace_id", "api_key_enc"},
+		{"workspace_traces", "workspace_id", "headers_enc"},
+		{"audit_streams", "id", "secret_enc"},
+		{"data_exports", "id", "secret_enc"},
+		{"asset_sources", "id", "secret_enc"},
 	}
 	err = db.WithTx(ctx, pool, func(tx pgx.Tx) error {
 		for _, t := range targets {

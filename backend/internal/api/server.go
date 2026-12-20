@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -50,8 +51,11 @@ type Server struct {
 	// password sign-in: per address and account, and per address
 	loginRate, loginIPRate *Limiter
 	aiRate                 *Limiter     // model calls, per person
+	outbound               *http.Client // calls to addresses an admin entered: public ones only
 	aiHTTP                 *http.Client // calls to a model endpoint: public addresses only, longer timeout than webhooks
 	mux                    *http.ServeMux
+	agents                 *agentState // agent policies, limits and activity
+	exporting              sync.Mutex  // one full export at a time
 }
 
 func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server {
@@ -69,7 +73,8 @@ func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server
 		}
 	}
 	s.box = box
-	s.notify = NewNotifier(cfg, pool, box, log)
+	s.lic = newLicence(cfg, pool, log)
+	s.notify = NewNotifier(cfg, pool, box, log, s.lic)
 	returnURLs := cfg.SSOReturnURLs
 	if cfg.PublicURL != "" { // the bundled console is always an allowed return target
 		returnURLs = append(slices.Clone(returnURLs), cfg.PublicURL+"/login")
@@ -85,19 +90,14 @@ func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server
 	if cfg.RateLimitRPS > 0 { // per client IP on the unauthenticated sign-in endpoints
 		s.ssoRate = NewLimiter(5, 20)
 	}
-	key := cfg.LicenceVendorKey
-	if key == "" {
-		key = licence.VendorKey
-	}
-	s.lic = licence.New(key, cfg.Licence)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	s.loadLicence(ctx)
-	cancel()
 	if !s.lic.Enforced() {
 		log.Info("licence: community build, enterprise features are not gated")
 	} else if st := s.lic.Status(); !st.Valid {
 		log.Warn("licence: enterprise features are disabled", "reason", st.Message)
 	}
+	s.agents = newAgentState()
+	s.outbound = events.SafeHTTPClient(cfg.AllowPrivateWebhooks)
+	s.startAgentLog()
 	s.routes()
 	ui.Mount(s.mux)
 	if cfg.MCPEnabled {
@@ -136,31 +136,48 @@ type routeKey struct{}
 func (s *Server) route(pattern, scope string, h handler) {
 	public := scope == "-"
 	isPost := strings.HasPrefix(pattern, "POST ")
+	s.agents.known[pattern] = scope
 	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		if ri, ok := r.Context().Value(routeKey{}).(*routeInfo); ok {
 			ri.pattern = pattern
 		}
 		var p *auth.Principal
 		if !public {
-			var err error
-			if p, err = s.auth.Authenticate(r.Context(), r.Header.Get("Authorization")); err != nil {
-				httpx.WriteError(w, r, err)
-				return
-			}
-			p.RequestID = httpx.RequestID(r.Context())
-			p.IP = s.clientIP(r)
-			if !p.AllowsIP(p.IP) {
-				httpx.WriteError(w, r, httpx.Forbidden("this token may not be used from "+p.IP))
-				return
+			// An approved agent action runs with the principal rebuilt from its record. The context
+			// key is private to this package, so no request from outside can set it.
+			approved, held := r.Context().Value(approvedKey{}).(*auth.Principal)
+			if held {
+				p = approved
+			} else {
+				var err error
+				if p, err = s.auth.Authenticate(r.Context(), r.Header.Get("Authorization")); err != nil {
+					httpx.WriteError(w, r, err)
+					return
+				}
+				p.RequestID = httpx.RequestID(r.Context())
+				p.IP = s.clientIP(r)
+				if !p.AllowsIP(p.IP) {
+					httpx.WriteError(w, r, httpx.Forbidden("this token may not be used from "+p.IP))
+					return
+				}
 			}
 			if scope != "" && !p.Has(scope) {
 				httpx.WriteError(w, r, httpx.Forbidden("token lacks required scope: "+scope))
 				return
 			}
-			if ok, retry := s.limiter.Allow(p.TokenID); !ok {
+			if ok, retry := s.limiter.Allow(p.TokenID); !ok && !held {
 				w.Header().Set("Retry-After", retry)
 				httpx.WriteError(w, r, httpx.NewError(429, "rate_limited", "too many requests"))
 				return
+			}
+			if p.Governed() && !held {
+				sw := &statusWriter{ResponseWriter: w}
+				w = sw
+				done, ok := s.governAgent(sw, r, p, pattern, scope)
+				defer done()
+				if !ok {
+					return
+				}
 			}
 			r = r.WithContext(auth.With(r.Context(), p))
 		}
@@ -232,6 +249,9 @@ func (s *Server) withRecover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
+				if rec == http.ErrAbortHandler { // a stream that must not end as if it were complete
+					panic(rec)
+				}
 				s.log.Error("panic", "panic", rec, "path", r.URL.Path)
 				httpx.WriteError(w, r, httpx.NewError(500, "internal", "internal server error"))
 			}
@@ -242,6 +262,10 @@ func (s *Server) withRecover(next http.Handler) http.Handler {
 
 func (s *Server) withTimeout(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == exportPath { // it sets its own deadlines as it goes
+			next.ServeHTTP(w, r)
+			return
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), s.cfg.RequestTimeout)
 		defer cancel()
 		limit := s.cfg.MaxBodyBytes
@@ -265,6 +289,10 @@ func (w *statusWriter) WriteHeader(c int) {
 	}
 	w.ResponseWriter.WriteHeader(c)
 }
+
+// Unwrap lets http.ResponseController reach the connection, to extend a deadline.
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func (w *statusWriter) Write(b []byte) (int, error) {
 	if w.status == 0 {
 		w.status = 200
@@ -287,6 +315,9 @@ func (s *Server) withMetricsAndLog(next http.Handler) http.Handler {
 		// Continue the caller's W3C trace if it sent one. With no exporter
 		// configured the tracer is a no-op and this costs almost nothing.
 		ctx = otel.GetTextMapPropagator().Extract(ctx, propagation.HeaderCarrier(r.Header))
+		if sc := oteltrace.SpanContextFromContext(propagation.TraceContext{}.Extract(context.Background(), propagation.HeaderCarrier(r.Header))); sc.IsValid() {
+			ctx = context.WithValue(ctx, callerSpanKey{}, sc) // for agent traces, which go to the customer's backend and not the operator's
+		}
 		ctx, span := otel.Tracer("provost").Start(ctx, r.Method, oteltrace.WithSpanKind(oteltrace.SpanKindServer))
 		defer span.End()
 		sw := &statusWriter{ResponseWriter: w}
@@ -328,7 +359,20 @@ func (s *Server) mountMCP() {
 		if !p.AllowsIP(s.clientIP(r)) {
 			return nil, mcp.ErrForbidden
 		}
-		return &mcp.Identity{Scopes: p.Scopes}, nil
+		if (p.Governed() && p.AgentsPaused) || (p.MCPAgentsOnly && !p.Governed()) {
+			return nil, mcp.ErrForbidden
+		}
+		id := &mcp.Identity{Scopes: p.Scopes}
+		if p.Governed() {
+			pol, err := s.agentPolicy(r.Context(), p)
+			if err != nil {
+				return nil, err
+			}
+			id.Denied = func(t *mcp.Tool) bool {
+				return pol != nil && pol.effect(agentAction(t.Method+" "+t.Path, t.Scope)) == effectDeny
+			}
+		}
+		return id, nil
 	}, s.cfg.MCPAllowedOrigins, "1")
 	m.ResourceMetadata = func(r *http.Request) string { return s.baseURL(r) + "/.well-known/oauth-protected-resource/mcp" }
 	m.ClientIPHeader = s.cfg.ClientIPHeader

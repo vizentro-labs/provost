@@ -3,15 +3,19 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/vizentro-labs/provost/internal/audit"
 	"github.com/vizentro-labs/provost/internal/auth"
+	"github.com/vizentro-labs/provost/internal/config"
 	"github.com/vizentro-labs/provost/internal/db"
 	"github.com/vizentro-labs/provost/internal/httpx"
+	"github.com/vizentro-labs/provost/internal/licence"
 )
 
 // licenceReloadEvery is how soon other replicas pick up a licence installed from the console.
@@ -19,17 +23,30 @@ const licenceReloadEvery = time.Minute
 
 // loadLicence reads the console-installed licence from the database. A licence set in the
 // environment wins, and a community build has nothing to load.
-func (s *Server) loadLicence(ctx context.Context) {
-	if !s.lic.Enforced() || s.lic.FromEnvironment() {
+func loadLicence(ctx context.Context, lic *licence.Manager, pool *pgxpool.Pool, log *slog.Logger) {
+	if !lic.Enforced() || lic.FromEnvironment() {
 		return
 	}
 	var raw string
-	err := s.pool.QueryRow(ctx, `SELECT licence FROM instance_licence`).Scan(&raw)
+	err := pool.QueryRow(ctx, `SELECT licence FROM instance_licence`).Scan(&raw)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		s.log.Warn("licence: could not read the installed licence", "err", err)
+		log.Warn("licence: could not read the installed licence", "err", err)
 		return
 	}
-	s.lic.Install(raw)
+	lic.Install(raw)
+}
+
+// newLicence builds the licence manager and loads what is installed.
+func newLicence(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *licence.Manager {
+	key := cfg.LicenceVendorKey
+	if key == "" {
+		key = licence.VendorKey
+	}
+	lic := licence.New(key, cfg.Licence)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	loadLicence(ctx, lic, pool, log)
+	return lic
 }
 
 func (s *Server) getLicence(w http.ResponseWriter, _ *http.Request, _ *auth.Principal) error {

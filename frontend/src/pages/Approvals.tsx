@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { ago } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { ActionRequests, useWaitingActions } from "@/components/ActionRequests";
 import { useToast } from "@/components/Toast";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PageHeader, EmptyState, Loading } from "@/components/ui/page";
@@ -23,14 +24,17 @@ export default function Approvals() {
     onError: (e: Error) => setErr(e.message),
   });
   const rows: any[] = data?.data ?? [];
+  const agents = useWaitingActions().data?.length ?? 0;
   return (
     <div className="mx-auto max-w-5xl px-6 py-6">
-      <PageHeader title="Approvals" description="Changes that need your decision before they go ahead." />
+      <PageHeader title="Approvals" description="Changes, and things AI agents want to do, that need your decision before they go ahead." />
       {isPending && <Loading shape="list" label="Loading approvals…" />}
       {error && <p className="text-red">{(error as Error).message}</p>}
-      {!isPending && rows.length === 0 && (
-        <EmptyState>You're all caught up. New change requests will show up here and in the sidebar.</EmptyState>
+      {!isPending && rows.length === 0 && agents === 0 && (
+        <EmptyState className="mb-8">You're all caught up. New requests will show up here and in the sidebar.</EmptyState>
       )}
+      <ActionRequests />
+      {rows.length > 0 && agents > 0 && <h2 className="mb-2 text-[13px] font-semibold">Changes</h2>}
       <ul className="flex flex-col gap-2">
         {rows.map((a) => (
           <li key={a.id} className="flex items-center gap-4 rounded-lg border border-line p-4">

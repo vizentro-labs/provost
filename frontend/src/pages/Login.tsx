@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { Logo } from "@/components/Logo";
+import { Brand } from "@/components/Brand";
 import { AgentMascot } from "@/components/AgentMascot";
 import { useNavigate } from "react-router-dom";
 import { Check, KeyRound } from "lucide-react";
@@ -45,7 +45,7 @@ export default function Login() {
       {/* Small screens: a navy band where the agent says the line, and the form on a white sheet over it. */}
       <section className="on-navy relative overflow-hidden bg-navy px-8 pb-16 pt-8 text-white sm:px-14 lg:hidden">
         <Dots />
-        <div className="relative flex items-center gap-2"><Logo className="h-6 w-6 text-white" /><span className="text-[15px] font-bold">Provost</span></div>
+        <Brand markClass="text-white" className="relative" />
         <div className="relative mt-8 flex items-center gap-4">
           <AgentMascot still onNavy className="h-28 w-auto" />
           <Bubble big>The service desk for the agentic era.</Bubble>
@@ -54,7 +54,7 @@ export default function Login() {
       {/* Large screens: the agent, talking. */}
       <section className="on-navy relative hidden flex-col justify-between overflow-hidden bg-navy p-10 text-white lg:flex">
         <Dots />
-        <div className="relative flex items-center gap-2"><Logo className="h-6 w-6 text-white" /><span className="text-[15px] font-bold">Provost</span></div>
+        <Brand markClass="text-white" className="relative" />
         <div className="relative flex items-center gap-8 xl:gap-10">
           <AgentMascot still onNavy className="h-56 w-auto xl:h-72" />
           <div className="flex w-[21rem] flex-col gap-6 xl:w-[23rem]">

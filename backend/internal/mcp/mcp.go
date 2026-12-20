@@ -34,7 +34,20 @@ const (
 var supportedProtocols = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
 // Identity is what the host's authenticator reports about the caller.
-type Identity struct{ Scopes []string }
+type Identity struct {
+	Scopes []string
+	// Denied, when set, reports that a policy refuses a tool, so it is left out of tools/list. The
+	// REST route refuses the call in any case.
+	Denied func(t *Tool) bool
+}
+
+type toolKey struct{}
+
+// ToolName returns the MCP tool a request came through, or "" for a plain API request.
+func ToolName(ctx context.Context) string {
+	n, _ := ctx.Value(toolKey{}).(string)
+	return n
+}
 
 func (i *Identity) has(scope string) bool {
 	return scope == "" || slices.Contains(i.Scopes, "admin") || slices.Contains(i.Scopes, scope)
@@ -204,7 +217,7 @@ func (s *Server) dispatch(r *http.Request, id *Identity, req *rpcRequest) *rpcRe
 		list := []map[string]any{}
 		for i := range s.tools {
 			t := &s.tools[i]
-			if !id.has(t.Scope) {
+			if !id.has(t.Scope) || (id.Denied != nil && id.Denied(t)) {
 				continue
 			}
 			list = append(list, map[string]any{
@@ -335,7 +348,7 @@ func (s *Server) call(r *http.Request, t *Tool, args map[string]any) map[string]
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
-	ctx := context.WithoutCancel(r.Context())
+	ctx := context.WithValue(context.WithoutCancel(r.Context()), toolKey{}, t.Name)
 	ctx, cancel := context.WithTimeout(ctx, 20e9)
 	defer cancel()
 	inner, err := http.NewRequestWithContext(ctx, t.Method, "http://provost.internal"+target, reqBody)

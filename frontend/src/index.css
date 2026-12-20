@@ -19,9 +19,9 @@
   --color-line-soft: #eef0f4; /* row rules inside tables */
   --color-mute: #5a6478;
   --color-faint: #8a93a6;    /* timestamps and hints only; never the only carrier of meaning */
-  --color-blue: #1f4fd1;     /* primary action, links, focus, selection, now */
-  --color-blue-hi: #1a43b3;
-  --color-tint: #eaf0fd;
+  --color-blue: var(--brand, #1f4fd1);     /* primary action, links, focus, selection, now */
+  --color-blue-hi: color-mix(in srgb, var(--color-blue) 85%, black);
+  --color-tint: color-mix(in srgb, var(--color-blue) 9%, white);
   --color-red: #c4231a;
   --color-red-tint: #fdecea;
   --color-amber: #9a4d00;

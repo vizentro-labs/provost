@@ -278,6 +278,35 @@ cannot execute. Requesters see only their own tickets' non-internal files. There
 - **Secret key rotation**: set `PROVOST_SECRET_KEY=<new>` and `PROVOST_SECRET_KEY_PREVIOUS=<old>` (comma-separated for several), restart, run
   `provost rekey`, then remove the previous key once it reports zero failures.
 
+## AI agents: pause, policies, approvals, activity, traces
+
+"Agents" here are service accounts of kind `agent` and apps (AI clients) that people connected over OAuth. People's own sessions and
+tokens are not covered; `mcp_agents_only` keeps people's own tokens off `/mcp`.
+
+* **Pause (free).** `PATCH /agents/settings {"paused": true}` refuses every agent request with `403 agents_paused`, on every replica
+  within 15 seconds.
+* **Policies.** A policy has an effect for changes (`allow`, `approve`, `deny`), rules per action (`GET /agents/actions`), limits per
+  minute and changes per day. It only narrows what the token's scopes allow. One policy can be the default for agents without their own.
+  REST and MCP go through the same check.
+* **Approvals.** With `approve`, the request is stored and answered `202 pending_approval` with an `action_request_id` the agent can poll.
+  The approvers the policy names decide, else the agent's owner, else any admin. Approving runs the stored request once, as the agent;
+  it is refused as `stale` if the record changed after the agent asked. Scopes and policy are checked before it is
+  stored, the body only when it runs: a request with a mistake in it can be approved and then end as `failed`, with nothing changed. Requests expire after 24 hours. Agents and apps can never decide.
+* **Activity.** Each request is recorded for 90 days with its action, target, outcome and duration, not its content.
+* **Traces.** `PUT /agents/traces` sends one span per agent request over OTLP/HTTP, joined to the caller's `traceparent`. No ticket text.
+
+## Audit streaming, branding, data export, asset sync
+
+* **Audit streaming** posts entries as NDJSON (`http`), to a Splunk HTTP Event Collector, or to Datadog logs, in order and at least once.
+* **Branding** is shown before sign-in only when the server holds one workspace.
+* **Full export (free).** `GET /export` streams a ZIP of NDJSON files and attachments from one snapshot. Secrets and the audit log are left out.
+* **Scheduled export** writes `<prefix>/<table>/dt=<date>/part-00000.parquet` and a manifest once a day, to S3-compatible storage
+  (AWS, GCS with HMAC keys, MinIO) or Azure Blob and ADLS with a SAS token. Every run is a full copy.
+* **Asset sync** reads managed devices from Microsoft Intune with an app registration that has `DeviceManagementManagedDevices.Read.All`.
+
+Keys and secrets are stored encrypted, so these need `PROVOST_SECRET_KEY`. Addresses on private networks are refused unless
+`PROVOST_ALLOW_PRIVATE_WEBHOOKS=true`.
+
 ## SAML 2.0
 
 Type `saml` in the same `/api/v1/sso/providers` API, alongside OIDC. Provider needs `metadata_url` (or `metadata_xml`)
@@ -333,7 +362,8 @@ token to a trusted IdP integration. Not implemented: bulk, sort, ETags, enterpri
 * **Console** at `/`: dependency-free static app (strict CSP, no inline script, values rendered as text). Tickets, approvals,
   knowledge base, admin tables, OAuth consent. SSO return target `<PROVOST_PUBLIC_URL>/login` is allowed automatically.
   The token is kept in `sessionStorage`, so it dies with the tab.
-* **Licensing.** Enterprise features (`custom_roles`, `multi_sso`, `scim`, `audit_export`) answer `402 licence_required` unless a signed
+* **Licensing.** Enterprise features (`custom_roles`, `multi_sso`, `scim`, `audit_export`, `agent_governance`,
+  `branding`, `data_export`, `asset_sync`) answer `402 licence_required` unless a signed
   licence covers them. An admin installs or removes it in the console (`PUT` / `DELETE /api/v1/licence`, audited); it is stored
   in the database and every server sharing it reloads within a minute. `PROVOST_LICENCE` / `PROVOST_LICENCE_FILE`, when set,
   take precedence and the console cannot change them: set one on a server that hosts several workspaces, since any workspace

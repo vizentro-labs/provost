@@ -35,7 +35,9 @@ func Record(ctx context.Context, q db.Querier, workspaceID uuid.UUID, p *auth.Pr
 	var reqID *string
 	var ip *netip.Addr
 	if p != nil {
-		actor, token = &p.UserID, nil
+		if p.UserID != uuid.Nil { // none for work the system does in a workspace, such as asset sync
+			actor = &p.UserID
+		}
 		if p.TokenID != uuid.Nil {
 			token = &p.TokenID
 		}

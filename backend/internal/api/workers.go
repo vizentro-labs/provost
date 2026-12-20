@@ -11,6 +11,7 @@ import (
 	"github.com/vizentro-labs/provost/internal/config"
 	"github.com/vizentro-labs/provost/internal/events"
 	"github.com/vizentro-labs/provost/internal/jobs"
+	"github.com/vizentro-labs/provost/internal/licence"
 	"github.com/vizentro-labs/provost/internal/notify"
 	"github.com/vizentro-labs/provost/internal/secrets"
 	"github.com/vizentro-labs/provost/internal/sla"
@@ -23,12 +24,15 @@ func RunWorkers(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, log
 	runner := jobs.NewRunner(pool, cfg.WorkerConcurrency, log)
 	runner.Register(events.KindWebhookDeliver, events.NewDeliverer(pool, cfg.AllowPrivateWebhooks).Handle)
 	relay := events.NewRelay(pool, log)
-	n := NewNotifier(cfg, pool, nil, log)
+	lic := newLicence(cfg, pool, log)
+	var box *secrets.Box
 	if cfg.SecretKey != "" {
-		if box, err := secrets.New(cfg.SecretKey, cfg.SecretKeyPrevious...); err == nil {
-			n = NewNotifier(cfg, pool, box, log)
+		if b, err := secrets.New(cfg.SecretKey, cfg.SecretKeyPrevious...); err == nil {
+			box = b
 		}
 	}
+	n := NewNotifier(cfg, pool, box, log, lic)
+	ee := newEEWorker(cfg, pool, box, lic, log)
 	runner.Register(notify.KindChannel, n.HandleChannel)
 	runner.Register(notify.KindEmail, n.HandleEmail)
 	relay.AddHook(n.Hook)
@@ -43,6 +47,24 @@ func RunWorkers(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, log
 	}
 	start(func() { runner.Run(ctx) })
 	start(func() { relay.Run(ctx) })
+	start(func() {
+		every(ctx, licenceReloadEvery, func(ctx context.Context) { loadLicence(ctx, lic, pool, log) })
+	})
+	start(func() {
+		every(ctx, 5*time.Second, func(ctx context.Context) {
+			ee.due(ctx, "audit_streams", licence.AuditExport, 2*time.Minute, ee.streamAudit)
+		})
+	})
+	start(func() {
+		every(ctx, 10*time.Second, func(ctx context.Context) {
+			ee.due(ctx, "data_exports", licence.DataExport, 3*time.Hour, ee.runExport)
+		})
+	})
+	start(func() {
+		every(ctx, 10*time.Second, func(ctx context.Context) {
+			ee.due(ctx, "asset_sources", licence.AssetSync, time.Hour, ee.syncAssets)
+		})
+	})
 	start(func() {
 		every(ctx, 15*time.Second, func(ctx context.Context) {
 			if _, err := sla.ScanWarnings(ctx, pool, 500); err != nil {
@@ -64,6 +86,9 @@ func RunWorkers(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, log
 		every(ctx, 10*time.Minute, func(ctx context.Context) {
 			if err := events.Cleanup(ctx, pool); err != nil {
 				log.Error("cleanup", "err", err)
+			}
+			if err := cleanAgentData(ctx, pool); err != nil {
+				log.Error("agent data cleanup", "err", err)
 			}
 			if _, err := pool.Exec(ctx, `SELECT provost_ensure_audit_partitions(3)`); err != nil {
 				log.Error("audit partitions", "err", err)

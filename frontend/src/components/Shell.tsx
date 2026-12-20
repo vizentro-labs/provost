@@ -12,7 +12,8 @@ import { SETTINGS_LINKS } from "@/lib/settings";
 import { runReport, type Shared } from "@/lib/reports";
 import { ready } from "@/components/QueryBuilder";
 import { AccountMenu, CommandPalette, Crumbs, NavItem, SearchButton, type Item } from "@/components/AppHeader";
-import { Logo } from "@/components/Logo";
+import { Brand } from "@/components/Brand";
+import { useWaitingActions } from "@/components/ActionRequests";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +57,7 @@ export default function Shell() {
   useEffect(() => setDrawer(false), [path, loc.search]);
 
   const approvals = useQuery({ queryKey: ["approvals"], queryFn: () => api("/api/v1/approvals"), refetchInterval: 60000, retry: false });
-  const pending = (approvals.data?.data ?? []).length;
+  const pending = (approvals.data?.data ?? []).length + (useWaitingActions().data?.length ?? 0);
   const views = useQuery({ queryKey: ["views"], queryFn: () => api<{ data: Shared[] }>("/api/v1/views"), retry: false });
   const saved = views.data?.data ?? [];
   const count = useViewCounts();
@@ -103,8 +104,8 @@ export default function Shell() {
 
   const rail = (
     <nav aria-label="Main" className="on-navy flex h-full w-[216px] flex-col bg-navy px-2.5 pb-2 pt-3 text-navy-ink">
-      <NavLink to="/" className="mb-2 flex items-center gap-2 px-2 py-1 text-[15px] font-bold tracking-[-0.01em] text-white" aria-label="Provost home">
-        <Logo className="h-6 w-6 text-white" />Provost
+      <NavLink to="/" className="mb-2 flex items-center gap-2 px-2 py-1 text-[15px] font-bold tracking-[-0.01em] text-white" aria-label="Home">
+        <Brand markClass="text-white" />
       </NavLink>
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         {inAdmin ? (

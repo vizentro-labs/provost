@@ -9,16 +9,31 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 |---|---|
 | Tickets (including CSV import and linked help articles), portal, knowledge base, assets (register, relationships, CSV import, impact) | Custom roles (`custom_roles`) |
 | Forms and automation rules; teams (create, rename, members, leads) | SCIM user provisioning (`scim`) |
-| API, MCP server, assistant with your own key | Audit export (`audit_export`) |
-| First-run setup and email and password sign-in | |
+| API, MCP server, assistant with your own key | Audit export, and audit streaming to a SIEM (`audit_export`) |
+| First-run setup and email and password sign-in | Agent governance (`agent_governance`): a policy per agent and connected app, human approval before chosen actions, limits, an activity report, and traces to your own OTLP endpoint |
 | One sign-in provider (OIDC, Azure, Okta, Google or SAML) | Several sign-in providers (`multi_sso`) |
 | SLAs and SLA settings screens, reports, dashboards, approvals (change approval and approvals requested on any ticket) | Support, hosting, high availability (services, not code) |
-| Notification channels (Slack, Teams, Discord, email) and signed webhooks | |
-| AI assistant with your own key, set by an admin, with its response time limit | |
-| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status and key installation, connections, plugins page | |
+| Notification channels (Slack, Teams, Discord, email) and signed webhooks | Branding: your name, accent colour and logo on the console, portal, sign-in page and emails (`branding`) |
+| AI assistant with your own key, set by an admin, with its response time limit | Scheduled export: Parquet files to S3-compatible or Azure storage every day (`data_export`) |
+| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status and key installation, connections, plugins page | Asset sync from Microsoft Intune (`asset_sync`) |
 | API access: service accounts and AI agents with tokens and key pairs, personal API tokens, sign-in sessions, signing a person out everywhere | |
+| Pausing all AI agents at once; switching off a single agent | |
+| A full export of your own data as a ZIP file | |
 
-How it is enforced
+## Planned
+
+| Feature | Edition | When |
+|---|---|---|
+| Custom domain for a branded hosted workspace | Paid (`branding`) | Needs work in the hosted service first |
+| Iceberg tables from the scheduled export | Paid (`data_export`) | If customers ask; Snowflake, Databricks and DuckDB can read the Parquet files today |
+
+Not planned for now: separate exporters for Snowflake, Databricks or DuckDB.
+
+When a licence ends, agent policies already in place keep applying and can be removed, so a lapsed licence never gives an
+agent more freedom. Streams, scheduled exports and asset sync stop, and the standard look comes back.
+
+## How it is enforced
+
 - **Hosted service** ([provostdesk.com](https://provostdesk.com/#pricing)): the plan decides who gets the paid features (Business and Enterprise); no key needed.
 - **Self-install:** a signed licence key, checked offline. An admin installs it in Admin › Settings › Licence, or the server
   reads it from `PROVOST_LICENCE`, which takes precedence. Official builds embed the vendor

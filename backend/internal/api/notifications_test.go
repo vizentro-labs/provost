@@ -117,7 +117,7 @@ func startNotifyWorkers(t *testing.T, smtpAddr string) {
 	_, err = pool.Exec(context.Background(), `UPDATE outbox_events SET dispatched_at = now() WHERE dispatched_at IS NULL`)
 	must(t, err)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	n := api.NewNotifier(&c, pool, box, log)
+	n := api.NewNotifier(&c, pool, box, log, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	runner := jobs.NewRunner(pool, 4, log)

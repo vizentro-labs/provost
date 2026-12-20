@@ -30,9 +30,14 @@ const (
 	MultiSSO    = "multi_sso" // more than one sign-in provider (one is free)
 	SCIM        = "scim"
 	AuditExport = "audit_export"
+
+	AgentGovernance = "agent_governance" // policies, approvals, limits, activity and traces; pausing agents is free
+	Branding        = "branding"
+	DataExport      = "data_export" // scheduled exports; downloading your own data is free
+	AssetSync       = "asset_sync"
 )
 
-var AllFeatures = []string{CustomRoles, MultiSSO, SCIM, AuditExport}
+var AllFeatures = []string{CustomRoles, MultiSSO, SCIM, AuditExport, AgentGovernance, Branding, DataExport, AssetSync}
 
 // Grace is how long features keep working after expiry, so a late renewal does not cause an outage.
 const Grace = 14 * 24 * time.Hour
