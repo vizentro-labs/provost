@@ -10,7 +10,7 @@
 # at your own mirror:
 # image:
 #   repository: ghcr.io/vizentro-labs/provost
-#   tag: "0.3.2"
+#   tag: "0.4.0"
 
 topology: split
 api:
