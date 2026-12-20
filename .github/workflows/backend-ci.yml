@@ -56,6 +56,7 @@ jobs:
 
   helm:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: .
@@ -73,6 +74,13 @@ jobs:
           helm template r $c --set postgresql.enabled=true --set postgresql.password=pw > /dev/null
           helm template r $c -f $c/values-production.example.yaml > /dev/null
           helm template r $c -f $c/values-evaluation.example.yaml --set postgresql.password=pw --set secrets.SECRET_KEY=0123456789abcdef01234567 > /dev/null
+      - name: build the image and start a cluster
+        run: |
+          docker build -t provost:ci backend
+          kind create cluster --wait 2m
+          kind load docker-image provost:ci
+      - name: install and upgrade on the cluster
+        run: sh .github/scripts/helm-install.sh
 
   vulncheck:
     runs-on: ubuntu-latest
