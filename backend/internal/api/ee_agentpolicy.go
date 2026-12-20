@@ -55,13 +55,15 @@ type agentPolicy struct {
 	PerMinute     *int              `json:"per_minute"`
 	WritesPerDay  *int              `json:"writes_per_day"`
 	IsDefault     bool              `json:"is_default"`
+	ApproverNames []string          `json:"approver_names,omitempty"` // in the order of approver_ids; only when listed
 }
 
-const agentPolicyCols = `id, name, default_effect, rules, approver_ids, per_minute, writes_per_day, is_default`
+const agentPolicyCols = `id, name, default_effect, rules, approver_ids, per_minute, writes_per_day, is_default,
+	ARRAY(SELECT coalesce(u.name, '') FROM unnest(approver_ids) WITH ORDINALITY x (uid, n) LEFT JOIN users u ON u.id = x.uid ORDER BY x.n)`
 
 func scanAgentPolicy(r pgx.CollectableRow) (*agentPolicy, error) {
 	var p agentPolicy
-	err := r.Scan(&p.ID, &p.Name, &p.DefaultEffect, &p.Rules, &p.ApproverIDs, &p.PerMinute, &p.WritesPerDay, &p.IsDefault)
+	err := r.Scan(&p.ID, &p.Name, &p.DefaultEffect, &p.Rules, &p.ApproverIDs, &p.PerMinute, &p.WritesPerDay, &p.IsDefault, &p.ApproverNames)
 	return &p, err
 }
 

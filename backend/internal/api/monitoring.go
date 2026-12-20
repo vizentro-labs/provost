@@ -147,7 +147,7 @@ func (s *Server) RunMonitor(ctx context.Context) {
 		case now := <-t.C:
 			s.monitor.Sample(s.metrics, now)
 		case <-lt.C:
-			s.loadLicence(ctx)
+			loadLicence(ctx, s.lic, s.pool, s.log)
 		}
 	}
 }

@@ -65,7 +65,7 @@ func TestDiscordAndEmailChannels(t *testing.T) {
 	c.SMTPHost, c.SMTPSecurity, c.SMTPFrom, c.SMTPPort = host, "none", "Provost <support@example.com>", atoi(port)
 	box, err := secrets.New(c.SecretKey)
 	must(t, err)
-	n := api.NewNotifier(&c, pool, box, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	n := api.NewNotifier(&c, pool, box, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
 	var typ string
 	var enc []byte
 	must(t, pool.QueryRow(context.Background(), `SELECT type, url_enc FROM notification_channels WHERE id=$1`, mc.ID).Scan(&typ, &enc))

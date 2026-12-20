@@ -20,18 +20,20 @@ import (
 	"github.com/vizentro-labs/provost/internal/events"
 	"github.com/vizentro-labs/provost/internal/httpx"
 	"github.com/vizentro-labs/provost/internal/jobs"
+	"github.com/vizentro-labs/provost/internal/licence"
 	"github.com/vizentro-labs/provost/internal/notify"
 	"github.com/vizentro-labs/provost/internal/secrets"
 )
 
 // NewNotifier builds the notification service from configuration. box may be
 // nil when PROVOST_SECRET_KEY is unset (chat channels then cannot be used).
-func NewNotifier(cfg *config.Config, pool *pgxpool.Pool, box *secrets.Box, log *slog.Logger) *notify.Service {
+func NewNotifier(cfg *config.Config, pool *pgxpool.Pool, box *secrets.Box, log *slog.Logger, lic *licence.Manager) *notify.Service {
 	return notify.New(pool, notify.Config{
 		Box: box, Client: events.SafeHTTPClient(cfg.AllowPrivateWebhooks), AllowPrivate: cfg.AllowPrivateWebhooks,
 		SMTP: notify.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword,
 			From: cfg.SMTPFrom, Security: cfg.SMTPSecurity},
 		TicketURL: cfg.TicketURLTemplate, ReplyTo: cfg.InboundAddress,
+		SenderName: brandName(pool, lic, log),
 	}, log)
 }
 

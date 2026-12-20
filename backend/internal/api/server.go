@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -54,6 +55,7 @@ type Server struct {
 	aiHTTP                 *http.Client // calls to a model endpoint: public addresses only, longer timeout than webhooks
 	mux                    *http.ServeMux
 	agents                 *agentState // agent policies, limits and activity
+	exporting              sync.Mutex  // one full export at a time
 }
 
 func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server {
@@ -71,7 +73,8 @@ func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server
 		}
 	}
 	s.box = box
-	s.notify = NewNotifier(cfg, pool, box, log)
+	s.lic = newLicence(cfg, pool, log)
+	s.notify = NewNotifier(cfg, pool, box, log, s.lic)
 	returnURLs := cfg.SSOReturnURLs
 	if cfg.PublicURL != "" { // the bundled console is always an allowed return target
 		returnURLs = append(slices.Clone(returnURLs), cfg.PublicURL+"/login")
@@ -87,14 +90,6 @@ func NewServer(cfg *config.Config, pool *pgxpool.Pool, log *slog.Logger) *Server
 	if cfg.RateLimitRPS > 0 { // per client IP on the unauthenticated sign-in endpoints
 		s.ssoRate = NewLimiter(5, 20)
 	}
-	key := cfg.LicenceVendorKey
-	if key == "" {
-		key = licence.VendorKey
-	}
-	s.lic = licence.New(key, cfg.Licence)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	s.loadLicence(ctx)
-	cancel()
 	if !s.lic.Enforced() {
 		log.Info("licence: community build, enterprise features are not gated")
 	} else if st := s.lic.Status(); !st.Valid {
@@ -254,6 +249,9 @@ func (s *Server) withRecover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
+				if rec == http.ErrAbortHandler { // a stream that must not end as if it were complete
+					panic(rec)
+				}
 				s.log.Error("panic", "panic", rec, "path", r.URL.Path)
 				httpx.WriteError(w, r, httpx.NewError(500, "internal", "internal server error"))
 			}
@@ -264,6 +262,10 @@ func (s *Server) withRecover(next http.Handler) http.Handler {
 
 func (s *Server) withTimeout(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == exportPath { // it sets its own deadlines as it goes
+			next.ServeHTTP(w, r)
+			return
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), s.cfg.RequestTimeout)
 		defer cancel()
 		limit := s.cfg.MaxBodyBytes
