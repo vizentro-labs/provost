@@ -39,7 +39,7 @@ function Editor({ kind, row, onClose }: { kind: Kind; row: Row | null; onClose: 
     },
     onSuccess: () => { toast(row ? "Saved" : `${kind.noun[0]!.toUpperCase()}${kind.noun.slice(1)} added`); qc.invalidateQueries({ queryKey: [kind.path] }); onClose(); },
   });
-  const errs = save.error instanceof ApiError ? save.error.errors ?? {} : {};
+  const errs: Record<string, string> = save.error instanceof ApiError ? save.error.errors ?? (save.error.code === "already_exists" ? { name: "That name is already used." } : {}) : {};
   return (
     <DialogContent title={row ? `Edit ${row.name}` : `Add ${kind.noun}`}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -47,7 +47,7 @@ function Editor({ kind, row, onClose }: { kind: Kind; row: Row | null; onClose: 
           const set = (x: string) => setV((o) => ({ ...o, [f.key]: x }));
           if (f.kind === "select") return (
             <label key={f.key} className="flex flex-col gap-1 text-sm font-semibold">{f.label}
-              <Select value={v[f.key]} onChange={(e) => set(e.target.value)} disabled={f.key === "type" && !!row} className={`${selectCls} w-full`}>
+              <Select value={v[f.key]} onChange={(e) => set(e.target.value)} disabled={f.key === "type" && !!row} className={`${selectCls} w-full font-normal`}>
                 {f.options!.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </Select>
               {f.hint && <span className="font-normal text-mute">{f.hint}</span>}

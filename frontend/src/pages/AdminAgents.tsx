@@ -127,7 +127,7 @@ function PolicyEditor({ p, onClose }: { p: Policy | (typeof PRESETS)[number]; on
     }),
     onSuccess: () => { toast("Policy saved"); qc.invalidateQueries({ queryKey: ["agent-policies"] }); onClose(); },
   });
-  const errs = save.error instanceof ApiError ? save.error.errors ?? {} : {};
+  const errs: Record<string, string> = save.error instanceof ApiError ? save.error.errors ?? (save.error.code === "already_exists" ? { name: "That name is already used." } : {}) : {};
   const list = acts.data?.data ?? [];
   const rule = (a: Action) => (
     <li key={a.key} className="flex items-center gap-3 px-3 py-1.5">
@@ -325,8 +325,8 @@ function TracesForm({ t }: { t: Traces }) {
   const toast = useToast();
   const again = () => qc.invalidateQueries({ queryKey: ["agent-traces"] });
   const save = useMutation({
-    mutationFn: () => api("/api/v1/agents/traces", { method: "PUT", body: { endpoint, headers: value ? { [header.trim()]: value } : undefined } }),
-    onSuccess: () => { toast("Traces saved"); setValue(""); setSaid(null); again(); },
+    mutationFn: () => api<Traces>("/api/v1/agents/traces", { method: "PUT", body: { endpoint, headers: value ? { [header.trim()]: value } : undefined } }),
+    onSuccess: (d) => { toast("Traces saved"); setEndpoint(d.endpoint); setValue(""); setSaid(null); again(); },
   });
   const test = useMutation({
     mutationFn: () => api<{ ok: boolean; error?: string }>("/api/v1/agents/traces/test", { method: "POST" }),

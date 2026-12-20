@@ -290,7 +290,8 @@ tokens are not covered; `mcp_agents_only` keeps people's own tokens off `/mcp`.
   REST and MCP go through the same check.
 * **Approvals.** With `approve`, the request is stored and answered `202 pending_approval` with an `action_request_id` the agent can poll.
   The approvers the policy names decide, else the agent's owner, else any admin. Approving runs the stored request once, as the agent;
-  it is refused as `stale` if the record changed after the agent asked. Requests expire after 24 hours. Agents and apps can never decide.
+  it is refused as `stale` if the record changed after the agent asked. Scopes and policy are checked before it is
+  stored, the body only when it runs: a request with a mistake in it can be approved and then end as `failed`, with nothing changed. Requests expire after 24 hours. Agents and apps can never decide.
 * **Activity.** Each request is recorded for 90 days with its action, target, outcome and duration, not its content.
 * **Traces.** `PUT /agents/traces` sends one span per agent request over OTLP/HTTP, joined to the caller's `traceparent`. No ticket text.
 

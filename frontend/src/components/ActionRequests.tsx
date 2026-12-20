@@ -41,7 +41,7 @@ function Value({ v, names }: { v: unknown; names: Record<string, string> }) {
 
 /** What the agent sent, field by field and in full: the approver decides on exactly this. */
 function Details({ r }: { r: ActionRequest }) {
-  const body = Object.entries(r.body ?? {}).filter(([k]) => k !== "version"); // the version it read is checked when it runs
+  const body = Object.entries(r.body ?? {});
   if (!body.length) return <p className="text-mute">{r.method === "DELETE" ? "This removes it." : "No further details."}</p>;
   return (
     <dl className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
