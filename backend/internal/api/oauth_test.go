@@ -225,3 +225,45 @@ func TestMCPResourcesAndPrompts(t *testing.T) {
 		t.Fatal("missing arg accepted")
 	}
 }
+
+// oauthToken connects an app through the real flow (register, consent, PKCE exchange)
+// and returns its access token for the person holding userTok.
+func (tn *tenant) oauthToken(userTok, scope string) string {
+	tn.t.Helper()
+	const redirect = "http://127.0.0.1:8765/callback"
+	var cl struct {
+		ClientID string `json:"client_id"`
+	}
+	tn.must201("POST", "/oauth/register", "", map[string]any{"client_name": "Test App", "redirect_uris": []string{redirect}}, &cl)
+	verifier := strings.Repeat("v", 50)
+	sum := sha256.Sum256([]byte(verifier))
+	var ap struct {
+		RedirectTo string `json:"redirect_to"`
+	}
+	tn.must201("POST", "/api/v1/oauth/authorize", userTok, map[string]any{"client_id": cl.ClientID, "redirect_uri": redirect, "scope": scope,
+		"code_challenge": base64.RawURLEncoding.EncodeToString(sum[:]), "code_challenge_method": "S256"}, &ap)
+	u, err := url.Parse(ap.RedirectTo)
+	must(tn.t, err)
+	st, tok := formPost("/oauth/token", url.Values{"grant_type": {"authorization_code"}, "code": {u.Query().Get("code")},
+		"client_id": {cl.ClientID}, "redirect_uri": {redirect}, "code_verifier": {verifier}})
+	access, _ := tok["access_token"].(string)
+	if st != 200 || access == "" {
+		tn.t.Fatalf("token exchange: %d %v", st, tok)
+	}
+	return access
+}
+
+// A connected app must not turn its access into a personal token: that would outlive
+// the app's own access and drop the limits placed on OAuth tokens.
+func TestOAuthClientCannotObtainPersonalTokens(t *testing.T) {
+	tn := newTenant(t)
+	_, annTok := tn.newUser("agent", "ann")
+	app := tn.oauthToken(annTok, "tickets:read tickets:write")
+	expect(t, do("POST", "/api/v1/tokens", app, map[string]any{"name": "copy"}), 403, "forbidden")
+
+	// Nor by rotating a token the person already has, even one no broader than the app's.
+	var pat struct{ Meta struct{ ID string } }
+	tn.must201("POST", "/api/v1/tokens", annTok, map[string]any{"name": "script", "scopes": []string{"tickets:read"}}, &pat)
+	expect(t, do("POST", "/api/v1/tokens/"+pat.Meta.ID+"/rotate", app, nil), 403, "forbidden")
+	expect(t, do("POST", "/api/v1/tokens/"+pat.Meta.ID+"/rotate", annTok, nil), 201, "")
+}

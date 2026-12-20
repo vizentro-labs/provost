@@ -209,3 +209,39 @@ func TestStaleChangeApprovals(t *testing.T) {
 		t.Fatalf("timeline shows %d re-requests after edits, want 3", reopened)
 	}
 }
+
+// An app connected over OAuth acts with the approver's identity, but approval is a
+// person's decision: the app may read the queue and never decide.
+func TestOAuthClientCannotDecideApprovals(t *testing.T) {
+	tn := newTenant(t)
+	_, annTok := tn.newUser("agent", "ann")
+	bobID, bobTok := tn.newUser("agent", "bob")
+	var chg tk
+	r := do("POST", "/api/v1/tickets", annTok, map[string]any{"kind": "change", "title": "Replace the firewall"})
+	expect(t, r, 201, "")
+	r.into(&chg)
+	ticket := "/api/v1/tickets/" + chg.Number
+	expect(t, do("POST", ticket+"/transitions", annTok, map[string]any{"to": "open"}), 200, "")
+	var ap struct{ ID uuid.UUID }
+	r = do("POST", ticket+"/approvals", annTok, map[string]any{"approver_id": bobID})
+	expect(t, r, 201, "")
+	r.into(&ap)
+
+	app := tn.oauthToken(bobTok, "tickets:read tickets:write tickets:all")
+	var q struct{ Data []struct{ ID uuid.UUID } }
+	r = do("GET", "/api/v1/approvals", app, nil)
+	expect(t, r, 200, "")
+	r.into(&q)
+	if len(q.Data) != 1 || q.Data[0].ID != ap.ID {
+		t.Fatalf("the app should see bob's queue: %+v", q)
+	}
+	path := "/api/v1/approvals/" + ap.ID.String() + "/decision"
+	for _, d := range []string{"approved", "rejected"} {
+		expect(t, do("POST", path, app, map[string]any{"decision": d}), 403, "forbidden")
+	}
+	expect(t, do("POST", ticket+"/transitions", annTok, map[string]any{"to": "scheduled"}), 409, "approval_pending")
+
+	// Bob himself still can, from a console session.
+	expect(t, do("POST", path, tn.mintKind(bobID, "session"), map[string]any{"decision": "approved"}), 200, "")
+	expect(t, do("POST", ticket+"/transitions", annTok, map[string]any{"to": "scheduled"}), 200, "")
+}

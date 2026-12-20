@@ -340,6 +340,9 @@ func parseCIDRs(in []string, f map[string]string) []netip.Prefix {
 }
 
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	if p.ViaApp() { // it would outlive the app's access and shed the limits on OAuth tokens
+		return httpx.Forbidden("a connected app cannot create or rotate tokens")
+	}
 	var in struct {
 		Name          string     `json:"name"`
 		UserID        *uuid.UUID `json:"user_id"`
@@ -484,6 +487,9 @@ func (s *Server) revokeToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 // allowlist, and lets the old token live for `grace_minutes` (default 0 = revoked now)
 // so deployments can roll over without downtime.
 func (s *Server) rotateToken(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	if p.ViaApp() { // it would outlive the app's access and shed the limits on OAuth tokens
+		return httpx.Forbidden("a connected app cannot create or rotate tokens")
+	}
 	id, err := pathUUID(r, "id")
 	if err != nil {
 		return err
