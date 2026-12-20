@@ -163,8 +163,12 @@ func (s *Server) writeApprovals(w http.ResponseWriter, r *http.Request, where st
 }
 
 // decideApproval is the approver's answer. Only the named approver can decide:
-// admins cannot approve on someone's behalf (that would defeat the control).
+// admins cannot approve on someone's behalf (that would defeat the control), and
+// neither can an app the approver has connected over OAuth.
 func (s *Server) decideApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
+	if p.ViaApp() {
+		return httpx.Forbidden("a connected app cannot approve or reject; the approver must decide in Provost")
+	}
 	id, err := pathUUID(r, "id")
 	if err != nil {
 		return err

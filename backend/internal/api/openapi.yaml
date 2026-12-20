@@ -472,7 +472,7 @@ paths:
     delete: { summary: Delete role; 409 role_in_use while assigned (admin), responses: { '204': { description: deleted } } }
   /api/v1/approvals: { get: { summary: Approvals awaiting my decision, responses: { '200': { description: ok } } } }
   /api/v1/approvals/{id}: { delete: { summary: Cancel a pending approval request, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '204': { description: cancelled } } } }
-  /api/v1/approvals/{id}/decision: { post: { summary: Approve or reject (only the named approver; never the requester of the change), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: decided } } } }
+  /api/v1/approvals/{id}/decision: { post: { summary: Approve or reject (only the named approver; never the requester of the change, nor an app connected over OAuth), parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: decided } } } }
   /api/v1/tickets/{ref}/approvals:
     parameters: [{ $ref: '#/components/parameters/Ref' }]
     get: { summary: Approvals on a ticket, responses: { '200': { description: ok } } }

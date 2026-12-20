@@ -46,7 +46,7 @@ type Principal struct {
 	Kind        string
 	Email       string
 	Scopes      []string
-	TokenKind   string         // pat | service | session | assertion
+	TokenKind   string         // pat | service | session | assertion | oauth
 	AllowedNets []netip.Prefix // source-address allowlist (empty = any)
 
 	// Per-request metadata, stamped by the HTTP layer for the audit log.
@@ -77,6 +77,10 @@ func (p *Principal) AllowsIP(ip string) bool {
 }
 func (p *Principal) IsAdmin() bool     { return slices.Contains(p.Scopes, "admin") }
 func (p *Principal) IsRequester() bool { return p.Role == "requester" }
+
+// ViaApp reports whether an app connected over OAuth (such as an AI client) is acting
+// for the person, rather than the person directly.
+func (p *Principal) ViaApp() bool { return p.TokenKind == "oauth" }
 
 type ctxKey struct{}
 
