@@ -99,7 +99,7 @@ func Translate(ctx context.Context, err error) *Error {
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	e := Translate(r.Context(), err)
 	w.Header().Set("Content-Type", "application/problem+json")
-	if e.Status == 429 || e.Status == 503 {
+	if (e.Status == 429 || e.Status == 503) && w.Header().Get("Retry-After") == "" {
 		w.Header().Set("Retry-After", "1")
 	}
 	w.WriteHeader(e.Status)

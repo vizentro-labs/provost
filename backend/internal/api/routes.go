@@ -127,6 +127,27 @@ func (s *Server) routes() {
 	s.route("PUT "+v+"/licence", "admin", s.putLicence)
 	s.route("DELETE "+v+"/licence", "admin", s.deleteLicence)
 
+	// Agent governance: the pause is free, the rest is licensed. Reading, removing and deciding need
+	// no licence, so a lapsed one leaves nothing stuck.
+	s.route("GET "+v+"/agents/settings", "admin", s.getAgentSettings)
+	s.route("PATCH "+v+"/agents/settings", "admin", s.patchAgentSettings)
+	s.route("GET "+v+"/agents", "admin", s.listAgentSubjects)
+	s.route("PUT "+v+"/agents/{kind}/{id}/policy", "admin", s.bindAgentPolicy)
+	s.route("GET "+v+"/agents/actions", "admin", s.listAgentActions)
+	s.route("GET "+v+"/agents/policies", "admin", s.listAgentPolicies)
+	s.route("POST "+v+"/agents/policies", "admin", s.gate(licence.AgentGovernance, s.saveAgentPolicy(true)))
+	s.route("PUT "+v+"/agents/policies/{id}", "admin", s.gate(licence.AgentGovernance, s.saveAgentPolicy(false)))
+	s.route("DELETE "+v+"/agents/policies/{id}", "admin", s.deleteAgentPolicy)
+	s.route("GET "+v+"/agents/report", "admin", s.gate(licence.AgentGovernance, s.agentReport))
+	s.route("GET "+v+"/agents/activity", "admin", s.gate(licence.AgentGovernance, s.listAgentEvents))
+	s.route("GET "+v+"/agents/traces", "admin", s.getAgentTraces)
+	s.route("PUT "+v+"/agents/traces", "admin", s.gate(licence.AgentGovernance, s.putAgentTraces))
+	s.route("DELETE "+v+"/agents/traces", "admin", s.deleteAgentTraces)
+	s.route("POST "+v+"/agents/traces/test", "admin", s.gate(licence.AgentGovernance, s.testAgentTraces))
+	s.route("GET "+v+"/action-requests", "", s.listActionRequests)
+	s.route("GET "+v+"/action-requests/{id}", "", s.getActionRequest)
+	s.route("POST "+v+"/action-requests/{id}/decision", "", s.decideActionRequest)
+
 	// SCIM 2.0 provisioning (token with the scim scope).
 	const sc = "/scim/v2"
 	s.scimRoute("GET "+sc+"/ServiceProviderConfig", s.scimConfig)

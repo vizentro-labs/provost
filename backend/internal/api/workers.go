@@ -65,6 +65,9 @@ func RunWorkers(ctx context.Context, cfg *config.Config, pool *pgxpool.Pool, log
 			if err := events.Cleanup(ctx, pool); err != nil {
 				log.Error("cleanup", "err", err)
 			}
+			if err := cleanAgentData(ctx, pool); err != nil {
+				log.Error("agent data cleanup", "err", err)
+			}
 			if _, err := pool.Exec(ctx, `SELECT provost_ensure_audit_partitions(3)`); err != nil {
 				log.Error("audit partitions", "err", err)
 			}

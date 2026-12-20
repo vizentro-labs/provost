@@ -49,6 +49,10 @@ type Principal struct {
 	TokenKind   string         // pat | service | session | assertion | oauth
 	AllowedNets []netip.Prefix // source-address allowlist (empty = any)
 
+	OAuthClient   string // client id of the connected app acting for the person ("" otherwise)
+	AgentsPaused  bool   // an admin paused every agent in the workspace
+	MCPAgentsOnly bool   // people's own tokens are refused on /mcp
+
 	// Per-request metadata, stamped by the HTTP layer for the audit log.
 	RequestID string
 	IP        string
@@ -81,6 +85,10 @@ func (p *Principal) IsRequester() bool { return p.Role == "requester" }
 // ViaApp reports whether an app connected over OAuth (such as an AI client) is acting
 // for the person, rather than the person directly.
 func (p *Principal) ViaApp() bool { return p.TokenKind == "oauth" }
+
+// Governed reports whether agent governance applies: an AI agent's own account, or an app acting
+// for a person. A person's own API token looks the same whatever tool holds it, so it is not covered.
+func (p *Principal) Governed() bool { return p.Kind == "agent" || p.ViaApp() }
 
 type ctxKey struct{}
 
@@ -192,30 +200,15 @@ func (s *Store) Authenticate(ctx context.Context, header string) (*Principal, er
 		return &p, nil
 	}
 
-	var (
-		p       Principal
-		scopes  []string
-		expires *time.Time
-		nets    []netip.Prefix
-		active  bool
-		enforce string
-		name    string
-		custom  []string
-	)
-	err := s.pool.QueryRow(ctx, `
-		SELECT t.id, t.user_id, t.workspace_id, t.scopes, t.expires_at, t.kind, t.allowed_cidrs,
-		       u.role, u.kind, u.email, u.active, w.sso_enforcement, t.name,
-		       (SELECT cr.scopes FROM custom_roles cr WHERE cr.id = u.custom_role_id)
-		FROM api_tokens t JOIN users u ON u.id = t.user_id JOIN workspaces w ON w.id = t.workspace_id
-		WHERE t.token_hash = $1 AND t.revoked_at IS NULL`, h[:]).
-		Scan(&p.TokenID, &p.UserID, &p.WorkspaceID, &scopes, &expires, &p.TokenKind, &nets, &p.Role, &p.Kind, &p.Email, &active, &enforce, &name, &custom)
+	l, err := scanToken(s.pool.QueryRow(ctx, tokenSQL+`WHERE t.token_hash = $1 AND t.revoked_at IS NULL`, h[:]))
+	p, expires, enforce, name := l.p, l.expires, l.enforce, l.name
 	if err == pgx.ErrNoRows {
 		return nil, httpx.Unauthorized("invalid or revoked token")
 	}
 	if err != nil {
 		return nil, err
 	}
-	if !active {
+	if !l.active {
 		return nil, httpx.Unauthorized("user is deactivated")
 	}
 	if expires != nil && expires.Before(time.Now()) {
@@ -228,8 +221,6 @@ func (s *Store) Authenticate(ctx context.Context, header string) (*Principal, er
 	if p.TokenKind == "session" && name == PasswordSession && PATBlocked(enforce, p.Kind, p.Role) {
 		return nil, httpx.Forbidden("this workspace requires SSO sign-in; password sign-in is disabled for your account")
 	}
-	p.Scopes = ScopesFor(p.Role, custom, scopes)
-	p.AllowedNets = nets
 
 	exp := time.Now().Add(cacheTTL)
 	if expires != nil && expires.Before(exp) {
@@ -243,6 +234,59 @@ func (s *Store) Authenticate(ctx context.Context, header string) (*Principal, er
 	s.mu.Unlock()
 	s.touch(p.TokenID)
 	return &p, nil
+}
+
+const tokenSQL = `
+	SELECT t.id, t.user_id, t.workspace_id, t.scopes, t.expires_at, t.kind, t.allowed_cidrs,
+	       u.role, u.kind, u.email, u.active, w.sso_enforcement, t.name,
+	       (SELECT cr.scopes FROM custom_roles cr WHERE cr.id = u.custom_role_id),
+	       coalesce(t.oauth_client, ''), w.agents_paused_at IS NOT NULL, w.mcp_agents_only, t.revoked_at IS NOT NULL, t.oauth_family
+	FROM api_tokens t JOIN users u ON u.id = t.user_id JOIN workspaces w ON w.id = t.workspace_id `
+
+type loaded struct {
+	p             Principal
+	expires       *time.Time
+	active        bool
+	enforce, name string
+	revoked       bool
+	family        *uuid.UUID
+}
+
+func scanToken(r pgx.Row) (loaded, error) {
+	var l loaded
+	var scopes, custom []string
+	err := r.Scan(&l.p.TokenID, &l.p.UserID, &l.p.WorkspaceID, &scopes, &l.expires, &l.p.TokenKind, &l.p.AllowedNets, &l.p.Role, &l.p.Kind, &l.p.Email,
+		&l.active, &l.enforce, &l.name, &custom, &l.p.OAuthClient, &l.p.AgentsPaused, &l.p.MCPAgentsOnly, &l.revoked, &l.family)
+	l.p.Scopes = ScopesFor(l.p.Role, custom, scopes)
+	return l, err
+}
+
+// ForApprovedAction rebuilds the principal behind a request that was held for approval, from
+// its token's id. It never reads the cache. The access must still stand: the account active and
+// the token not revoked. A short-lived access token (OAuth, key pair) may have run out or been
+// refreshed while the request waited; what counts then is that the grant behind it is still alive.
+func (s *Store) ForApprovedAction(ctx context.Context, tokenID uuid.UUID) (*Principal, error) {
+	l, err := scanToken(s.pool.QueryRow(ctx, tokenSQL+`WHERE t.id = $1`, tokenID))
+	if err == pgx.ErrNoRows {
+		return nil, httpx.Forbidden("the agent's token no longer exists")
+	}
+	if err != nil {
+		return nil, err
+	}
+	alive := !l.revoked
+	switch {
+	case l.p.ViaApp() && l.family != nil:
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM api_tokens WHERE oauth_family=$1 AND revoked_at IS NULL)
+			OR EXISTS (SELECT 1 FROM oauth_refresh_tokens WHERE family_id=$1 AND used_at IS NULL AND expires_at > now())`, *l.family).Scan(&alive); err != nil {
+			return nil, err
+		}
+	case l.p.TokenKind == "pat" || l.p.TokenKind == "service":
+		alive = alive && (l.expires == nil || l.expires.After(time.Now()))
+	}
+	if !l.active || !alive {
+		return nil, httpx.Forbidden("the agent's access was removed or has expired")
+	}
+	return &l.p, nil
 }
 
 // PATBlocked reports whether a workspace's SSO enforcement level forbids a

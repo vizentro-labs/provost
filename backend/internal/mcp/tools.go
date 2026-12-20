@@ -189,6 +189,8 @@ func Tools() []Tool {
 			Description: "Approval requests on a change or problem and their decisions.", Props: ref},
 		{Name: "my_pending_approvals", Title: "My pending approvals", Scope: "tickets:read", Method: "GET", Path: "/api/v1/approvals", ReadOnly: true,
 			Description: "Approvals waiting for the token's user to decide."},
+		{Name: "get_action_request", Title: "Held action", Method: "GET", Path: "/api/v1/action-requests/{id}", PathParams: []string{"id"}, ReadOnly: true,
+			Description: "Check an action that was held for a person's approval (a call that returned status pending_approval with an action_request_id). Nothing has changed until its status is done.", Props: map[string]any{"id": uid("The action_request_id.")}},
 		{Name: "create_ci", Title: "Create configuration item", Scope: "cmdb:write", Method: "POST", Path: "/api/v1/cis", Required: []string{"class", "name"},
 			Description: "Create a CMDB item.",
 			Props: map[string]any{"class": str("e.g. application, server, database."), "name": str("Unique within the class."),

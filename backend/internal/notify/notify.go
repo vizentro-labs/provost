@@ -48,6 +48,8 @@ type Config struct {
 	TicketURL    string // template with {ref}
 	ReplyTo      string
 	AllowPrivate bool
+	// SenderName, when set, returns the name a workspace sends email under ("" = the one in SMTP.From).
+	SenderName func(ctx context.Context, ws uuid.UUID) string
 }
 
 type Service struct {
@@ -86,6 +88,44 @@ type emailJob struct {
 	Domain  string    `json:"domain"`
 	Message Message   `json:"message"`
 	Created time.Time `json:"created_at"`
+	Sender  string    `json:"sender,omitempty"`
+	Notice  bool      `json:"notice,omitempty"` // not about a ticket: the subject is Message.Title and it starts no thread
+}
+
+// Notice emails people about something other than a ticket. key makes it at most once per person.
+func (s *Service) Notice(ctx context.Context, tx pgx.Tx, ws uuid.UUID, to []uuid.UUID, key, title string, lines []string, url string) error {
+	if !s.cfg.SMTP.Enabled() || len(to) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `SELECT u.id, u.email::text, u.name FROM users u LEFT JOIN notification_prefs p ON p.workspace_id = u.workspace_id AND p.user_id = u.id
+		WHERE u.workspace_id=$1 AND u.id = ANY($2) AND u.active AND u.kind = 'human' AND u.email NOT LIKE '%.invalid' AND coalesce(p.email_enabled, true)`, ws, to)
+	if err != nil {
+		return err
+	}
+	type person struct {
+		ID          uuid.UUID
+		Email, Name string
+	}
+	people, err := pgx.CollectRows(rows, pgx.RowToStructByPos[person])
+	if err != nil {
+		return err
+	}
+	sender := s.sender(ctx, ws)
+	for _, p := range people {
+		j := emailJob{To: p.Email, Name: p.Name, Domain: domainOf(s.cfg.SMTP.From), Notice: true, Created: time.Now(), Sender: sender,
+			Message: Message{Title: title, Lines: lines, URL: url}}
+		if err := jobs.Enqueue(ctx, tx, KindEmail, j, jobs.UniqueKey("nn:"+p.ID.String()+":"+key), jobs.MaxAttempts(8)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) sender(ctx context.Context, ws uuid.UUID) string {
+	if s.cfg.SenderName == nil {
+		return ""
+	}
+	return s.cfg.SenderName(ctx, ws)
 }
 
 type info struct {
@@ -249,7 +289,7 @@ func (s *Service) Hook(ctx context.Context, tx pgx.Tx, evs []events.Envelope) er
 			case !events.Matches(r.events, typ):
 				continue
 			}
-			j := emailJob{To: r.email, Name: r.name, Domain: domainOf(s.cfg.SMTP.From), Message: m, Created: e.CreatedAt}
+			j := emailJob{To: r.email, Name: r.name, Domain: domainOf(s.cfg.SMTP.From), Message: m, Created: e.CreatedAt, Sender: s.sender(ctx, e.WorkspaceID)}
 			if err := jobs.Enqueue(ctx, tx, KindEmail, j, jobs.UniqueKey(fmt.Sprintf("ne:%s:%d", r.id, e.ID)), jobs.MaxAttempts(8)); err != nil {
 				return err
 			}
@@ -454,16 +494,22 @@ func (s *Service) renderEmail(p emailJob, to *mail.Address) []byte {
 	m := p.Message
 	from, _ := mail.ParseAddress(s.cfg.SMTP.From)
 	thread := ThreadID(m.Ticket, p.Domain)
+	subject := fmt.Sprintf("[%s] %s", m.Number, header(m.Title))
 	var body strings.Builder
-	body.WriteString(m.Headline + "\r\n\r\n")
-	body.WriteString(fmt.Sprintf("[%s] %s\r\nStatus: %s · Priority: P%d\r\n", m.Number, header(m.Title), m.Status, m.Priority))
+	if p.Notice {
+		subject = header(m.Title)
+		body.WriteString(subject + "\r\n")
+	} else {
+		body.WriteString(m.Headline + "\r\n\r\n")
+		body.WriteString(fmt.Sprintf("[%s] %s\r\nStatus: %s · Priority: P%d\r\n", m.Number, header(m.Title), m.Status, m.Priority))
+	}
 	for _, l := range m.Lines {
 		body.WriteString("\r\n" + strings.ReplaceAll(l, "\n", "\r\n") + "\r\n")
 	}
 	if m.URL != "" {
 		body.WriteString("\r\nOpen: " + m.URL + "\r\n")
 	}
-	if s.cfg.ReplyTo != "" {
+	if s.cfg.ReplyTo != "" && !p.Notice {
 		body.WriteString("\r\nReply to this email to add a comment to the ticket.\r\n")
 	}
 	var qp bytes.Buffer
@@ -473,14 +519,19 @@ func (s *Service) renderEmail(p emailJob, to *mail.Address) []byte {
 
 	var h bytes.Buffer
 	put := func(k, v string) { h.WriteString(k + ": " + header(v) + "\r\n") }
+	if from != nil && p.Sender != "" {
+		from.Name = header(p.Sender)
+	}
 	put("From", from.String())
 	put("To", (&mail.Address{Name: header(p.Name), Address: to.Address}).String())
-	if s.cfg.ReplyTo != "" {
+	if s.cfg.ReplyTo != "" && !p.Notice {
 		put("Reply-To", s.cfg.ReplyTo)
 	}
-	put("Subject", mime.QEncoding.Encode("utf-8", fmt.Sprintf("[%s] %s", m.Number, header(m.Title))))
+	put("Subject", mime.QEncoding.Encode("utf-8", subject))
 	put("Date", p.Created.UTC().Format(time.RFC1123Z))
-	if m.Type == "ticket.created" {
+	if p.Notice {
+		put("Message-ID", fmt.Sprintf("<notice-%s@%s>", uuid.NewString(), p.Domain))
+	} else if m.Type == "ticket.created" {
 		put("Message-ID", thread)
 	} else {
 		put("Message-ID", fmt.Sprintf("<evt-%d.%s@%s>", m.EventID, strings.ReplaceAll(to.Address, "@", "."), p.Domain))
@@ -489,7 +540,9 @@ func (s *Service) renderEmail(p emailJob, to *mail.Address) []byte {
 	}
 	put("Auto-Submitted", "auto-generated") // keeps vacation responders and other robots from replying
 	put("X-Auto-Response-Suppress", "All")
-	put("X-Provost-Ticket", m.Number)
+	if !p.Notice {
+		put("X-Provost-Ticket", m.Number)
+	}
 	put("MIME-Version", "1.0")
 	put("Content-Type", `text/plain; charset="utf-8"`)
 	put("Content-Transfer-Encoding", "quoted-printable")
