@@ -9,29 +9,28 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 |---|---|
 | Tickets (including CSV import and linked help articles), portal, knowledge base, assets (register, relationships, CSV import, impact) | Custom roles (`custom_roles`) |
 | Forms and automation rules; teams (create, rename, members, leads) | SCIM user provisioning (`scim`) |
-| API, MCP server, assistant with your own key | Audit export (`audit_export`) |
-| First-run setup and email and password sign-in | |
+| API, MCP server, assistant with your own key | Audit export, and audit streaming to a SIEM (`audit_export`) |
+| First-run setup and email and password sign-in | Agent governance (`agent_governance`): a policy per agent and connected app, human approval before chosen actions, limits, an activity report, and traces to your own OTLP endpoint |
 | One sign-in provider (OIDC, Azure, Okta, Google or SAML) | Several sign-in providers (`multi_sso`) |
 | SLAs and SLA settings screens, reports, dashboards, approvals (change approval and approvals requested on any ticket) | Support, hosting, high availability (services, not code) |
-| Notification channels (Slack, Teams, Discord, email) and signed webhooks | |
-| AI assistant with your own key, set by an admin, with its response time limit | |
-| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status and key installation, connections, plugins page | |
+| Notification channels (Slack, Teams, Discord, email) and signed webhooks | Branding: your name, accent colour and logo on the console, portal, sign-in page and emails (`branding`) |
+| AI assistant with your own key, set by an admin, with its response time limit | Scheduled export: Parquet files to S3-compatible or Azure storage every day (`data_export`) |
+| Admin sections: workspace settings, audit log (viewing), performance monitoring, metrics endpoints page, licence status and key installation, connections, plugins page | Asset sync from Microsoft Intune (`asset_sync`) |
 | API access: service accounts and AI agents with tokens and key pairs, personal API tokens, sign-in sessions, signing a person out everywhere | |
+| Pausing all AI agents at once; switching off a single agent | |
+| A full export of your own data as a ZIP file | |
 
 ## Planned
 
-Decided 2026-12-20, not built yet. Features move to the table above when they ship.
-
-| Planned feature | Free | Paid |
+| Feature | Edition | When |
 |---|---|---|
-| Agent governance | Scopes, IP allowlists, switching off a single agent, the audit log (all available today); pausing all agents | Policies per agent, human approval before chosen actions, limits per agent, activity report (`agent_governance`) |
-| Agent traces | Server tracing over OTLP, set by environment variable (available today) | An OTLP endpoint per workspace, set in the console, with a span per agent tool call (part of `agent_governance`) |
-| Audit streaming | Viewing the audit log (available today) | Continuous delivery to a SIEM (part of `audit_export`) |
-| Branding | | Logo, accent colour, portal and email branding; custom domain on the hosted service (`branding`) |
-| Data export | A full export of your own data | Scheduled Parquet files to S3, ADLS or GCS; Iceberg tables later, if customers ask (`data_export`) |
-| Asset sync | CSV import and the API (available today) | Scheduled sync from Microsoft Intune first (`asset_sync`) |
+| Custom domain for a branded hosted workspace | Paid (`branding`) | Needs work in the hosted service first |
+| Iceberg tables from the scheduled export | Paid (`data_export`) | If customers ask; Snowflake, Databricks and DuckDB can read the Parquet files today |
 
-Not planned for now: separate exporters for Snowflake, Databricks or DuckDB, since all three can read Parquet and Iceberg.
+Not planned for now: separate exporters for Snowflake, Databricks or DuckDB.
+
+When a licence ends, agent policies already in place keep applying and can be removed, so a lapsed licence never gives an
+agent more freedom. Streams, scheduled exports and asset sync stop, and the standard look comes back.
 
 ## How it is enforced
 

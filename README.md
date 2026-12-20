@@ -91,9 +91,11 @@ Day-to-day service desk features are free. Features mainly needed by larger orga
 |---|---|
 | Tickets, portal, knowledge base, assets, approvals | Custom roles |
 | Forms, routing, automation, SLAs, dashboards | SCIM user provisioning |
-| REST API, MCP server, assistant with your own AI key | Audit log export |
+| REST API, MCP server, assistant with your own AI key | Audit log export, and streaming to a SIEM |
 | One single sign-on provider | More than one single sign-on provider |
-| Email, Slack, Teams, Discord and webhooks | |
+| Email, Slack, Teams, Discord and webhooks | Agent policies, approvals, limits, activity and traces |
+| Pausing all AI agents | Your own name, colour and logo |
+| Downloading all your data | Scheduled Parquet export; asset sync from Microsoft Intune |
 
 Self-hosted installs unlock paid features with a signed licence key, checked offline. An admin pastes it in Admin › Settings › Licence, or the server reads it from `PROVOST_LICENCE`. Questions: <support@vizentro.com>.
 

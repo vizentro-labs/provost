@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Cable, CheckCircle2, CirclePause, Plus, X } from "lucide-react";
 import { api, ApiError, qs } from "@/lib/api";
-import { ago, when } from "@/lib/utils";
+import { ago, sentence, when } from "@/lib/utils";
 import { Health, NeedsLicence, useLicensed } from "@/components/Licensed";
 import { selectCls } from "@/components/QueryBuilder";
 import { StaffSearch } from "@/components/StaffSearch";
@@ -147,7 +147,7 @@ function PolicyEditor({ p, onClose }: { p: Policy | (typeof PRESETS)[number]; on
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <TextField label="Name" value={name} onValue={setName} maxLength={100} required error={errs.name} />
         <label className="flex flex-col gap-1 text-sm font-semibold">When an agent wants to change something
-          <Select value={deflt} onChange={(e) => setDeflt(e.target.value as Effect)} className={`${selectCls} w-full`}>
+          <Select value={deflt} onChange={(e) => setDeflt(e.target.value as Effect)} className={`${selectCls} w-full font-normal`}>
             {Object.entries(EFFECT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
           <span className="font-normal text-mute">Reading is allowed unless you stop it below. A policy can only narrow what an agent's scopes allow.</span>
@@ -265,7 +265,7 @@ function Activity() {
   return (
     <>
       <label className="mb-3 flex items-center gap-2 text-sm font-semibold">Over the last
-        <Select value={days} onChange={(e) => setDays(e.target.value)} className={`${selectCls} w-28`}><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></Select>
+        <Select value={days} onChange={(e) => setDays(e.target.value)} className={`${selectCls} w-28 font-normal`}><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></Select>
       </label>
       {rep.isPending && <Loading shape="table" label="Loading the report…" />}
       {rep.isError && <p role="alert" className="text-sm text-red">{rep.error.message}</p>}
@@ -330,7 +330,7 @@ function TracesForm({ t }: { t: Traces }) {
   });
   const test = useMutation({
     mutationFn: () => api<{ ok: boolean; error?: string }>("/api/v1/agents/traces/test", { method: "POST" }),
-    onSuccess: (d) => { setSaid(d.ok ? { ok: true, text: "It works: look for the span execute_tool provost_connection_test." } : { ok: false, text: `The test failed: ${d.error}.` }); again(); },
+    onSuccess: (d) => { setSaid(d.ok ? { ok: true, text: "It works: look for the span execute_tool provost_connection_test." } : { ok: false, text: sentence(`The test failed: ${d.error}`) }); again(); },
     onError: (e: Error) => setSaid({ ok: false, text: e.message }),
   });
   const remove = useMutation({ mutationFn: () => api("/api/v1/agents/traces", { method: "DELETE" }), onSuccess: () => { toast("Traces stopped"); again(); } });
@@ -338,7 +338,7 @@ function TracesForm({ t }: { t: Traces }) {
   const dirty = endpoint !== t.endpoint || !!value;
   return (
     <form className="max-w-xl space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      {t.configured && <p className="flex flex-wrap items-center gap-2"><Health error={t.last_error} okAt={t.last_ok_at} waiting="Nothing sent yet" />{t.last_error && <span className="text-red">{t.last_error[0]!.toUpperCase() + t.last_error.slice(1)}.</span>}</p>}
+      {t.configured && <p className="flex flex-wrap items-center gap-2"><Health error={t.last_error} okAt={t.last_ok_at} waiting="Nothing sent yet" />{t.last_error && <span className="text-red">{sentence(t.last_error)}</span>}</p>}
       <TextField label="OTLP endpoint" type="url" required value={endpoint} onValue={setEndpoint} error={errs.endpoint} placeholder="https://otlp.example.com" hint="OTLP over HTTP. /v1/traces is added when it is missing." spellCheck={false} autoComplete="off" />
       <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
         <TextField label="Header (optional)" value={header} onValue={setHeader} spellCheck={false} autoComplete="off" />

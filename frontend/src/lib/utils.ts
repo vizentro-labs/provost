@@ -1,5 +1,8 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+/** An error from the server as a sentence: a capital first, one full stop last. */
+export const sentence = (s: string) => s && s[0]!.toUpperCase() + s.slice(1).replace(/[.\s]+$/, "") + ".";
+
 export const cn = (...i: ClassValue[]) => twMerge(clsx(i));
 export const when = (s?: string | null) => (s ? new Date(s).toLocaleString([], { day: "numeric", month: "short", year: new Date(s).getFullYear() === new Date().getFullYear() ? undefined : "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 export function ago(s?: string | null) {

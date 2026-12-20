@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Plus } from "lucide-react";
 import { api, ApiError, download } from "@/lib/api";
-import { ago, when } from "@/lib/utils";
+import { ago, sentence, when } from "@/lib/utils";
 import { Health, NeedsLicence, useLicensed } from "@/components/Licensed";
 import { selectCls } from "@/components/QueryBuilder";
 import { useToast } from "@/components/Toast";
@@ -74,7 +74,7 @@ function Line({ kind, r, licensed, onEdit, onRemove }: { kind: Kind; r: Row; lic
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const test = useMutation({
     mutationFn: () => api<{ ok: boolean; error?: string }>(`${kind.path}/${r.id}/test`, { method: "POST" }),
-    onSuccess: (d) => setSaid(d.ok ? { ok: true, text: "It works: the test arrived." } : { ok: false, text: `The test failed: ${d.error}.` }),
+    onSuccess: (d) => setSaid(d.ok ? { ok: true, text: "It works: the test arrived." } : { ok: false, text: sentence(`The test failed: ${d.error}`) }),
     onError: (e: Error) => setSaid({ ok: false, text: e.message }),
   });
   const run = useMutation({
@@ -85,9 +85,9 @@ function Line({ kind, r, licensed, onEdit, onRemove }: { kind: Kind; r: Row; lic
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
       <div className="min-w-0 flex-1 basis-72">
-        <p className="flex flex-wrap items-center gap-2 font-semibold">{r.name}<Health active={r.active} error={r.last_error} okAt={r.last_ok_at} waiting={kind.waiting} /></p>
+        <p className="flex flex-wrap items-center gap-2 font-semibold">{r.name}<Health active={r.active && licensed} error={r.last_error} okAt={r.last_ok_at} waiting={kind.waiting} /></p>
         <div className="text-mute">{kind.describe(r)}</div>
-        {r.last_error && <p className="mt-1 text-red">{r.last_error[0]!.toUpperCase() + r.last_error.slice(1)}.</p>}
+        {r.last_error && <p className="mt-1 text-red">{sentence(r.last_error)}</p>}
         {said && <p role="status" className={`mt-1 ${said.ok ? "text-green" : "text-red"}`}>{said.text}</p>}
       </div>
       <div className="flex gap-1.5">
