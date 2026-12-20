@@ -4,13 +4,13 @@ import { api, token } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/page";
-import { Logo } from "@/components/Logo";
+import { Brand } from "@/components/Brand";
 import type { ReactNode } from "react";
 
 function Card({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-full flex-col items-center justify-center bg-paper px-5 py-12">
-      <div className="mb-6 flex items-center gap-2"><Logo className="h-6 w-6 text-navy" /><span className="text-[15px] font-bold">Provost</span></div>
+      <Brand markClass="text-navy" className="mb-6" />
       <div className="w-full max-w-md rounded-xl border border-line bg-white p-6">{children}</div>
     </main>
   );

@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Bell, Bot, Cable, Gauge, KeyRound, LogIn, Puzzle, ScrollText, ShieldCheck, SlidersHorizontal, Sparkles, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, BadgeCheck, Bell, Bot, Cable, Database, DatabaseBackup, Gauge, KeyRound, LogIn, MonitorSmartphone, Palette, Puzzle, RadioTower, ScrollText, ShieldCheck, SlidersHorizontal, Sparkles, UserCog, type LucideIcon } from "lucide-react";
 
 /**
  * Admin > Settings: how this server is set up, from a platform engineer's side. Tabs, and inside a tab its pages.
@@ -8,7 +8,7 @@ export type SettingsPage = { id: string; label: string; icon: LucideIcon };
 export type SettingsTab = { id: string; label: string; icon: LucideIcon; pages: SettingsPage[] };
 
 export const SETTINGS: SettingsTab[] = [
-  { id: "general", label: "General", icon: SlidersHorizontal, pages: [{ id: "", label: "General", icon: SlidersHorizontal }] },
+  { id: "general", label: "General", icon: SlidersHorizontal, pages: [{ id: "workspace", label: "Workspace", icon: SlidersHorizontal }, { id: "branding", label: "Branding", icon: Palette }] },
   {
     id: "security", label: "Security", icon: ShieldCheck, pages: [
       { id: "people", label: "People", icon: UserCog },
@@ -16,9 +16,11 @@ export const SETTINGS: SettingsTab[] = [
       { id: "sign-in", label: "Sign-in providers", icon: LogIn },
       { id: "api-access", label: "API access", icon: Cable },
       { id: "audit", label: "Audit log", icon: ScrollText },
+      { id: "audit-streaming", label: "Audit streaming", icon: RadioTower },
     ],
   },
-  { id: "ai", label: "AI services", icon: Sparkles, pages: [{ id: "assistant", label: "AI assistant", icon: Bot }] },
+  { id: "ai", label: "AI services", icon: Sparkles, pages: [{ id: "agents", label: "Agents", icon: Bot }, { id: "assistant", label: "AI assistant", icon: Sparkles }] },
+  { id: "data", label: "Data", icon: Database, pages: [{ id: "export", label: "Export", icon: DatabaseBackup }, { id: "asset-sync", label: "Asset sync", icon: MonitorSmartphone }] },
   {
     id: "observability", label: "Observability", icon: Activity, pages: [
       { id: "performance", label: "Performance", icon: Gauge },

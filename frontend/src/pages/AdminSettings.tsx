@@ -6,7 +6,10 @@ import { cn } from "@/lib/utils";
 import AdminConfig from "@/pages/AdminConfig";
 import AdminSso from "@/pages/AdminSso";
 import AdminAudit from "@/pages/AdminAudit";
+import AdminAgents from "@/pages/AdminAgents";
 import AdminAi from "@/pages/AdminAi";
+import AdminBranding from "@/pages/AdminBranding";
+import { AssetSync, AuditStreams, DataExportPage } from "@/pages/AdminConnections";
 import AdminMonitoring from "@/pages/AdminMonitoring";
 import AdminMetrics from "@/pages/AdminMetrics";
 import AdminNotifications from "@/pages/AdminNotifications";
@@ -17,9 +20,10 @@ import AdminApiAccess from "@/pages/AdminApiAccess";
 
 // Which screen each settings page shows. Keys are "<tab>/<page>".
 const SCREEN: Record<string, ComponentType> = {
-  "general/": AdminConfig,
-  "security/people": PeoplePage, "security/roles": RolesPage, "security/sign-in": AdminSso, "security/api-access": AdminApiAccess, "security/audit": AdminAudit,
-  "ai/assistant": AdminAi,
+  "general/workspace": AdminConfig, "general/branding": AdminBranding,
+  "security/people": PeoplePage, "security/roles": RolesPage, "security/sign-in": AdminSso, "security/api-access": AdminApiAccess, "security/audit": AdminAudit, "security/audit-streaming": AuditStreams,
+  "ai/assistant": AdminAi, "ai/agents": AdminAgents,
+  "data/export": DataExportPage, "data/asset-sync": AssetSync,
   "observability/performance": AdminMonitoring, "observability/metrics": AdminMetrics, "observability/notifications": AdminNotifications,
   "plugins/": AdminPlugins,
   "licence/": AdminLicence,
@@ -40,7 +44,7 @@ export default function AdminSettings() {
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-6">
-      <PageHeader title="Settings" description="How this Provost server is set up: who can get in, the AI it uses, how it is watched, its plugins and its licence." />
+      <PageHeader title="Settings" description="How this Provost server is set up: who can get in, the AI it uses, where its data goes, how it is watched, its plugins and its licence." />
       <nav aria-label="Settings" className="-mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-line">
         {SETTINGS.map((x) => (
           <NavLink key={x.id} to={settingsPath(x.id, x.pages[0].id)} aria-current={x.id === t.id ? "page" : undefined}
