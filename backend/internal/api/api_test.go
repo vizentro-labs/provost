@@ -66,6 +66,7 @@ type tenant struct {
 
 func newTenant(t *testing.T) *tenant {
 	t.Helper()
+	api.ResetOAuthLimit()
 	ctx := context.Background()
 	tn := &tenant{t: t, ws: uuid.Must(uuid.NewV7()), admin: uuid.Must(uuid.NewV7()), server: srv.URL}
 	_, err := pool.Exec(ctx, `INSERT INTO workspaces (id, slug, name) VALUES ($1,$2,'t')`, tn.ws, "t-"+tn.ws.String())
