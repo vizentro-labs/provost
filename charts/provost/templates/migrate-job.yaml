@@ -17,7 +17,11 @@ spec:
         app.kubernetes.io/component: migrate
     spec:
       restartPolicy: OnFailure
+      # This hook runs before the chart's own service account exists, so it must not name it.
+      automountServiceAccountToken: false
+      {{- if not .Values.serviceAccount.create }}
       serviceAccountName: {{ include "provost.serviceAccount" . }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}

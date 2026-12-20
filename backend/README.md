@@ -75,7 +75,8 @@ cycle cutting and a depth bound. The audit log is a monthly-partitioned,
 trigger-protected append-only table.
 
 **Scale-out.** The API is stateless; run N replicas, and optionally split
-`PROVOST_ROLE=api` / `worker`. Per-token auth lookups are cached for 15 s.
+`PROVOST_ROLE=api` / `worker`. A worker serves only `/healthz` and `/readyz`
+on `PROVOST_ADDR`. Per-token auth lookups are cached for 15 s.
 Ids are UUIDv7 (app-generated) so inserts are append-mostly and "newest first"
 is `ORDER BY id DESC` with keyset cursors: no OFFSET, no separate created_at index.
 
@@ -384,8 +385,8 @@ token to a trusted IdP integration. Not implemented: bulk, sort, ETags, enterpri
 
   Production: external PostgreSQL via `database.existingSecret`, `topology: split`, ingress, autoscaling; see
   `values-production.example.yaml`. Migrations run at pod start under a Postgres lock (`migrations.mode: auto`) or as a Helm hook
-  (`hook`, needs a pre-existing database Secret). Pods run non-root with a read-only filesystem. The chart is linted and rendered
-  in CI but has not been installed on a real cluster yet.
+  (`hook`, needs a pre-existing database Secret). Pods run non-root with a read-only filesystem. CI installs and upgrades
+  the chart on a kind cluster, with both example values files.
 
 ## Measured (4 shared vCPU box, Postgres untuned: 128 MB shared_buffers, fsync on)
 

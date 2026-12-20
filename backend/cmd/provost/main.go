@@ -30,6 +30,7 @@ import (
 	"github.com/vizentro-labs/provost/internal/config"
 	"github.com/vizentro-labs/provost/internal/db"
 	"github.com/vizentro-labs/provost/internal/demo"
+	"github.com/vizentro-labs/provost/internal/httpx"
 	"github.com/vizentro-labs/provost/internal/secrets"
 	"github.com/vizentro-labs/provost/internal/telemetry"
 )
@@ -117,6 +118,24 @@ func migrate(ctx context.Context, cfg *config.Config, log *slog.Logger, args []s
 	return nil
 }
 
+// workerHealth is all a worker serves: the two probes an orchestrator needs, with the API's answers.
+func workerHealth(ping func(context.Context) error) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		if err := ping(ctx); err != nil {
+			httpx.WriteError(w, r, httpx.NewError(503, "not_ready", "database unavailable"))
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]string{"status": "ready"})
+	})
+	return mux
+}
+
 func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	pool, err := db.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns, cfg.DBMinConns)
 	if err != nil {
@@ -149,32 +168,37 @@ func serve(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
 	if err := pool.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM workspaces)`).Scan(&empty); err == nil && empty {
 		log.Warn("this server is not set up yet: the first person to open it creates the admin account, so finish setup before others can reach it")
 	}
-	if cfg.Role == "all" || cfg.Role == "api" {
+	handler := workerHealth(pool.Ping)
+	if cfg.Role != "worker" {
 		apiServer := api.NewServer(cfg, pool, log)
 		go apiServer.RunMonitor(ctx)
 		defer apiServer.Close()
-		srv := &http.Server{
-			Addr: cfg.Addr, Handler: apiServer.Handler(),
-			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second,
-			WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second,
-		}
-		go func() {
-			defer close(httpDone)
-			log.Info("listening", "addr", cfg.Addr, "role", cfg.Role)
-			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				srvErr = err
-			}
-		}()
-		go func() {
-			<-ctx.Done()
-			sctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
-			_ = srv.Shutdown(sctx)
-		}()
-	} else {
-		close(httpDone)
-		log.Info("worker only", "role", cfg.Role)
+		handler = apiServer.Handler()
 	}
+	srv := &http.Server{
+		Addr: cfg.Addr, Handler: handler,
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second,
+		WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second,
+	}
+	go func() {
+		defer close(httpDone)
+		log.Info("listening", "addr", cfg.Addr, "role", cfg.Role)
+		err := srv.ListenAndServe()
+		if err == nil || errors.Is(err, http.ErrServerClosed) {
+			return
+		}
+		if cfg.Role == "worker" { // an API on the same host may hold the port; the jobs do not need it
+			log.Warn("health endpoints are not available, background jobs keep running", "error", err)
+			return
+		}
+		srvErr = err
+	}()
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(sctx)
+	}()
 	<-httpDone
 	if srvErr != nil {
 		return srvErr
