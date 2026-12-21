@@ -51,6 +51,7 @@ type agentPolicy struct {
 	Name          string            `json:"name"`
 	DefaultEffect string            `json:"default_effect"`
 	Rules         map[string]string `json:"rules"`
+	Conditions    []policyCondition `json:"conditions"` // checked first, in order, for actions on one ticket
 	ApproverIDs   []uuid.UUID       `json:"approver_ids"`
 	PerMinute     *int              `json:"per_minute"`
 	WritesPerDay  *int              `json:"writes_per_day"`
@@ -58,17 +59,23 @@ type agentPolicy struct {
 	ApproverNames []string          `json:"approver_names,omitempty"` // in the order of approver_ids; only when listed
 }
 
-const agentPolicyCols = `id, name, default_effect, rules, approver_ids, per_minute, writes_per_day, is_default,
+const agentPolicyCols = `id, name, default_effect, rules, conditions, approver_ids, per_minute, writes_per_day, is_default,
 	ARRAY(SELECT coalesce(u.name, '') FROM unnest(approver_ids) WITH ORDINALITY x (uid, n) LEFT JOIN users u ON u.id = x.uid ORDER BY x.n)`
 
 func scanAgentPolicy(r pgx.CollectableRow) (*agentPolicy, error) {
 	var p agentPolicy
-	err := r.Scan(&p.ID, &p.Name, &p.DefaultEffect, &p.Rules, &p.ApproverIDs, &p.PerMinute, &p.WritesPerDay, &p.IsDefault, &p.ApproverNames)
+	err := r.Scan(&p.ID, &p.Name, &p.DefaultEffect, &p.Rules, &p.Conditions, &p.ApproverIDs, &p.PerMinute, &p.WritesPerDay, &p.IsDefault, &p.ApproverNames)
 	return &p, err
 }
 
-// wants is the effect the policy names for a write, before asking whether it can be held.
-func (a *agentPolicy) wants(act action) string {
+// wants is the effect the policy names for a write, before asking whether it can be held: the
+// first condition that matches the ticket, else the action's rule, else the default.
+func (a *agentPolicy) wants(act action, f *ticketFacts) string {
+	for _, c := range a.Conditions {
+		if c.Action == act.Key && c.matches(f) {
+			return c.Effect
+		}
+	}
 	if e, ok := a.Rules[act.Key]; ok {
 		return e
 	}
@@ -76,8 +83,9 @@ func (a *agentPolicy) wants(act action) string {
 }
 
 // effect is the policy's answer for an action. Reads are allowed unless a rule refuses them: the
-// default covers writes only. What cannot be held for approval is refused instead.
-func (a *agentPolicy) effect(act action) string {
+// default covers writes only. What cannot be held for approval is refused instead. f is the
+// ticket the action is on, for the conditions; nil leaves them out.
+func (a *agentPolicy) effect(act action, f *ticketFacts) string {
 	switch {
 	case act.Key == "unknown" || act.Key == "agent.decide" || act.Key == "ticket.decide_approval":
 		return effectDeny
@@ -87,7 +95,7 @@ func (a *agentPolicy) effect(act action) string {
 		}
 		return effectAllow
 	}
-	if e := a.wants(act); e != effectApprove || act.Holdable {
+	if e := a.wants(act, f); e != effectApprove || act.Holdable {
 		return e
 	}
 	return effectDeny
@@ -205,11 +213,15 @@ func (s *Server) applyAgentPolicy(w http.ResponseWriter, r *http.Request, p *aut
 			return "limited", limitReached(w, 60-now%60, "this agent has reached its limit of "+strconv.Itoa(*pol.PerMinute)+" requests a minute")
 		}
 	}
-	e := pol.effect(act)
+	facts, err := s.ticketFactsFor(r, p, pol, act)
+	if err != nil {
+		return "denied", err // fail closed
+	}
+	e := pol.effect(act, facts)
 	if e == effectDeny {
 		msg := "the policy “" + pol.Name + "” does not let this agent do that (" + act.Key + ")"
 		if act.Write {
-			if pol.wants(act) == effectApprove {
+			if pol.wants(act, facts) == effectApprove {
 				msg += "; it cannot wait for approval, so it needs a rule that allows it"
 			}
 			if err := audit.Record(r.Context(), s.pool, p.WorkspaceID, p, audit.Entry{Action: "agent.denied", EntityType: "agent_policy", EntityID: &pol.ID,
@@ -308,6 +320,12 @@ func checkPolicy(ctx context.Context, tx pgx.Tx, ws uuid.UUID, a *agentPolicy) e
 			f["rules"] = k + " cannot wait for approval; allow or deny it"
 		}
 	}
+	if a.Conditions == nil {
+		a.Conditions = []policyCondition{}
+	}
+	if msg := checkConditions(a.Conditions); msg != "" {
+		f["conditions"] = msg
+	}
 	if a.PerMinute != nil && (*a.PerMinute < 1 || *a.PerMinute > 100000) {
 		f["per_minute"] = "between 1 and 100000"
 	}
@@ -344,6 +362,7 @@ func (s *Server) saveAgentPolicy(create bool) handler {
 			Name          string            `json:"name"`
 			DefaultEffect string            `json:"default_effect"`
 			Rules         map[string]string `json:"rules"`
+			Conditions    []policyCondition `json:"conditions"`
 			ApproverIDs   []uuid.UUID       `json:"approver_ids"`
 			PerMinute     *int              `json:"per_minute"`
 			WritesPerDay  *int              `json:"writes_per_day"`
@@ -352,7 +371,7 @@ func (s *Server) saveAgentPolicy(create bool) handler {
 		if err := httpx.Decode(r, &in); err != nil {
 			return err
 		}
-		a := &agentPolicy{ID: uuid.Must(uuid.NewV7()), Name: in.Name, DefaultEffect: in.DefaultEffect, Rules: in.Rules, ApproverIDs: in.ApproverIDs,
+		a := &agentPolicy{ID: uuid.Must(uuid.NewV7()), Name: in.Name, DefaultEffect: in.DefaultEffect, Rules: in.Rules, Conditions: in.Conditions, ApproverIDs: in.ApproverIDs,
 			PerMinute: in.PerMinute, WritesPerDay: in.WritesPerDay, IsDefault: in.IsDefault}
 		status, verb := 201, "agent_policy.created"
 		if !create {
@@ -372,11 +391,12 @@ func (s *Server) saveAgentPolicy(create bool) handler {
 				}
 			}
 			rules, _ := json.Marshal(a.Rules)
-			sql := `INSERT INTO agent_policies (id, workspace_id, name, default_effect, rules, approver_ids, per_minute, writes_per_day, is_default) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`
+			conds, _ := json.Marshal(a.Conditions)
+			sql := `INSERT INTO agent_policies (id, workspace_id, name, default_effect, rules, approver_ids, per_minute, writes_per_day, is_default, conditions) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`
 			if !create {
-				sql = `UPDATE agent_policies SET name=$3, default_effect=$4, rules=$5, approver_ids=$6, per_minute=$7, writes_per_day=$8, is_default=$9, updated_at=now() WHERE id=$1 AND workspace_id=$2`
+				sql = `UPDATE agent_policies SET name=$3, default_effect=$4, rules=$5, approver_ids=$6, per_minute=$7, writes_per_day=$8, is_default=$9, conditions=$10, updated_at=now() WHERE id=$1 AND workspace_id=$2`
 			}
-			tag, err := tx.Exec(r.Context(), sql, a.ID, p.WorkspaceID, a.Name, a.DefaultEffect, rules, a.ApproverIDs, a.PerMinute, a.WritesPerDay, a.IsDefault)
+			tag, err := tx.Exec(r.Context(), sql, a.ID, p.WorkspaceID, a.Name, a.DefaultEffect, rules, a.ApproverIDs, a.PerMinute, a.WritesPerDay, a.IsDefault, conds)
 			if err != nil {
 				return err
 			}

@@ -9,9 +9,10 @@ import { StaffSearch } from "@/components/StaffSearch";
 import { useToast } from "@/components/Toast";
 import { Tag } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckboxField } from "@/components/ui/checkbox";
+import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PasswordField, TextField } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { List } from "@/components/ui/list";
 import { EmptyState, Loading, PageHeader } from "@/components/ui/page";
 import { Select } from "@/components/ui/select";
@@ -20,7 +21,8 @@ import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 
 type Settings = { paused: boolean; paused_at: string | null; paused_by: string | null; mcp_agents_only: boolean };
 type Effect = "allow" | "approve" | "deny";
-type Policy = { id: string; name: string; default_effect: Effect; rules: Record<string, Effect>; approver_ids: string[]; approver_names?: string[]; per_minute: number | null; writes_per_day: number | null; is_default: boolean };
+type Condition = { action: string; effect: Effect; priority?: number[]; labels?: string[]; kinds?: string[]; to?: string[] };
+type Policy = { id: string; name: string; default_effect: Effect; rules: Record<string, Effect>; conditions?: Condition[]; approver_ids: string[]; approver_names?: string[]; per_minute: number | null; writes_per_day: number | null; is_default: boolean };
 type Action = { key: string; label: string; write: boolean; can_hold: boolean };
 type Subject = { kind: "agent" | "app"; id: string; name: string; owner: string; active: boolean; policy_id: string | null };
 type Report = { kind: string; id: string; name: string; requests: number; writes: number; denied: number; limited: number; failed: number; approved: number; rejected: number; expired: number; pending: number; tickets_touched: number; last_seen: string | null };
@@ -32,6 +34,49 @@ const PRESETS: { name: string; what: string; default_effect: Effect }[] = [
   { name: "Draft and ask", what: "It can look things up. Every change waits for a person to approve it.", default_effect: "approve" },
   { name: "Trusted", what: "It can do everything its scopes allow. Add rules for the exceptions.", default_effect: "allow" },
 ];
+
+/** Actions on one existing ticket, which a rule can make depend on that ticket. */
+const ON_TICKET = ["ticket.transition", "ticket.update", "ticket.comment", "ticket.merge", "ticket.link"];
+const KINDS: Record<string, string> = { incident: "Incident", request: "Request", problem: "Problem", change: "Change" };
+const STATUSES: Record<string, string> = { open: "Open", pending: "Pending", resolved: "Resolved", closed: "Closed", cancelled: "Cancelled", known_error: "Known error", scheduled: "Scheduled", implementing: "Implementing", review: "Review" };
+type Draft = Condition & { id: number; labelText: string };
+let drafts = 0;
+const toDraft = (c: Condition): Draft => ({ ...c, id: ++drafts, labelText: (c.labels ?? []).join(", ") });
+const fromDraft = ({ id: _id, labelText, ...c }: Draft): Condition => {
+  const labels = labelText.split(",").map((l) => l.trim()).filter(Boolean);
+  return { action: c.action, effect: c.effect, priority: c.priority?.length ? c.priority : undefined, labels: labels.length ? labels : undefined, kinds: c.kinds?.length ? c.kinds : undefined, to: c.action === "ticket.transition" && c.to?.length ? c.to : undefined };
+};
+const flip = <T,>(list: T[] | undefined, v: T, on: boolean) => on ? [...(list ?? []), v] : (list ?? []).filter((x) => x !== v);
+
+/** One rule that depends on the ticket: the action, what it matches, and what happens. */
+function ConditionRow({ c, n, labelOf, onChange, onRemove }: { c: Draft; n: number; labelOf: (k: string) => string; onChange: (c: Draft) => void; onRemove: () => void }) {
+  const set = (p: Partial<Draft>) => onChange({ ...c, ...p });
+  const chip = (label: string, on: boolean, toggle: (on: boolean) => void) => (
+    <label key={label} className="inline-flex cursor-pointer items-center gap-1.5"><Checkbox checked={on} onChange={(e) => toggle(e.target.checked)} />{label}</label>
+  );
+  return (
+    <li className="space-y-2 px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-mute tabular-nums">{n}.</span>
+        <Select aria-label={`Rule ${n}: action`} value={c.action} onChange={(e) => set({ action: e.target.value })} className={`${selectCls} w-52`}>
+          {ON_TICKET.map((k) => <option key={k} value={k}>{labelOf(k)}</option>)}
+        </Select>
+        <Select aria-label={`Rule ${n}: what happens`} value={c.effect} onChange={(e) => set({ effect: e.target.value as Effect })} className={`${selectCls} w-48`}>
+          {Object.entries(EFFECT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+        <Button type="button" size="sm" variant="ghost" className="ml-auto" aria-label={`Remove rule ${n}`} onClick={onRemove}><X size={14} aria-hidden /></Button>
+      </div>
+      <div className="flex items-start gap-3"><span className="w-24 shrink-0 text-mute">Priority</span><div className="flex flex-wrap items-center gap-x-3 gap-y-1">{[1, 2, 3, 4].map((p) => chip(`P${p}`, !!c.priority?.includes(p), (on) => set({ priority: flip(c.priority, p, on) })))}</div></div>
+      <div className="flex items-start gap-3"><span className="w-24 shrink-0 text-mute">Ticket type</span><div className="flex flex-wrap items-center gap-x-3 gap-y-1">{Object.entries(KINDS).map(([k, v]) => chip(v, !!c.kinds?.includes(k), (on) => set({ kinds: flip(c.kinds, k, on) })))}</div></div>
+      {c.action === "ticket.transition" && (
+        <div className="flex items-start gap-3"><span className="w-24 shrink-0 text-mute">Moving to</span><div className="flex flex-wrap items-center gap-x-3 gap-y-1">{Object.entries(STATUSES).map(([k, v]) => chip(v, !!c.to?.includes(k), (on) => set({ to: flip(c.to, k, on) })))}</div></div>
+      )}
+      <div className="flex items-center gap-3"><span className="w-24 shrink-0 text-mute">Labels</span>
+        <Input aria-label={`Rule ${n}: labels`} value={c.labelText} onChange={(e) => set({ labelText: e.target.value })} placeholder="Any of these, separated by commas" className="h-7" spellCheck={false} />
+      </div>
+    </li>
+  );
+}
 
 /** The emergency stop. Free in every edition. */
 function Pause({ s }: { s: Settings }) {
@@ -112,6 +157,7 @@ function PolicyEditor({ p, onClose }: { p: Policy | (typeof PRESETS)[number]; on
   const [name, setName] = useState(p.name);
   const [deflt, setDeflt] = useState<Effect>(p.default_effect);
   const [rules, setRules] = useState<Record<string, Effect>>(old?.rules ?? {});
+  const [conds, setConds] = useState<Draft[]>(() => (old?.conditions ?? []).map(toDraft));
   const [approvers, setApprovers] = useState<string[]>(old?.approver_ids ?? []);
   const [perMinute, setPerMinute] = useState(old?.per_minute?.toString() ?? "");
   const [perDay, setPerDay] = useState(old?.writes_per_day?.toString() ?? "");
@@ -123,7 +169,7 @@ function PolicyEditor({ p, onClose }: { p: Policy | (typeof PRESETS)[number]; on
   const save = useMutation({
     mutationFn: () => api(`/api/v1/agents/policies${old ? `/${old.id}` : ""}`, {
       method: old ? "PUT" : "POST",
-      body: { name, default_effect: deflt, rules, approver_ids: approvers, per_minute: perMinute ? Number(perMinute) : null, writes_per_day: perDay ? Number(perDay) : null, is_default: isDefault },
+      body: { name, default_effect: deflt, rules, conditions: conds.map(fromDraft), approver_ids: approvers, per_minute: perMinute ? Number(perMinute) : null, writes_per_day: perDay ? Number(perDay) : null, is_default: isDefault },
     }),
     onSuccess: () => { toast("Policy saved"); qc.invalidateQueries({ queryKey: ["agent-policies"] }); onClose(); },
   });
@@ -141,7 +187,8 @@ function PolicyEditor({ p, onClose }: { p: Policy | (typeof PRESETS)[number]; on
       </Select>
     </li>
   );
-  const asks = deflt === "approve" || Object.values(rules).includes("approve");
+  const asks = deflt === "approve" || Object.values(rules).includes("approve") || conds.some((c) => c.effect === "approve");
+  const labelOf = (k: string) => list.find((a) => a.key === k)?.label ?? k;
   return (
     <DialogContent title={old ? `Edit ${old.name}` : "New policy"} className="w-[min(94vw,42rem)]">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -163,6 +210,20 @@ function PolicyEditor({ p, onClose }: { p: Policy | (typeof PRESETS)[number]; on
           </div>
           <p className="mt-1 text-mute">Files, imports and changes to many tickets at once can't wait for approval, so they can only be allowed or not.</p>
           {errs.rules && <p className="text-red">{errs.rules}</p>}
+        </fieldset>
+        <fieldset>
+          <legend className="mb-1 text-sm font-semibold">Rules that depend on the ticket</legend>
+          <p className="mb-2 text-mute">Closing a P4 and closing a P1 can be treated differently. Rules are checked in order before the exceptions above, and the first that matches decides. They match the ticket as it is stored, never what the agent sends. Ticks in one line are alternatives; lines you fill in must all match.</p>
+          {conds.length > 0 && (
+            <ol className="mb-2 divide-y divide-line-soft rounded-lg border border-line">
+              {conds.map((c, i) => <ConditionRow key={c.id} c={c} n={i + 1} labelOf={labelOf} onChange={(v) => setConds(conds.map((x) => (x.id === c.id ? v : x)))} onRemove={() => setConds(conds.filter((x) => x.id !== c.id))} />)}
+            </ol>
+          )}
+          <Button type="button" size="sm" onClick={() => setConds([...conds, toDraft({ action: "ticket.transition", effect: "approve", priority: [1, 2] })])}><Plus size={14} aria-hidden />Add a rule</Button>
+          {conds.some((c) => !!c.priority?.length && c.action !== "ticket.update" && c.effect !== "allow") && !conds.some((c) => c.action === "ticket.update") && (rules["ticket.update"] ?? deflt) === "allow" && (
+            <p className="mt-2 text-mute">An agent allowed to edit tickets could lower a priority to get past these rules. Add the same rule for {labelOf("ticket.update").toLowerCase()} to stop that.</p>
+          )}
+          {errs.conditions && <p className="mt-1 text-red">{sentence(errs.conditions)}</p>}
         </fieldset>
         {asks && (
           <fieldset>
@@ -205,6 +266,7 @@ function Policies({ policies, licensed }: { policies: Policy[]; licensed: boolea
   const sum = (p: Policy) => [
     { allow: "Changes are allowed", approve: "Changes wait for approval", deny: "No changes" }[p.default_effect],
     Object.keys(p.rules).length ? `${Object.keys(p.rules).length} ${Object.keys(p.rules).length === 1 ? "exception" : "exceptions"}` : "",
+    p.conditions?.length ? `${p.conditions.length} ${p.conditions.length === 1 ? "rule" : "rules"} on the ticket` : "",
     p.per_minute ? `${p.per_minute} requests a minute` : "", p.writes_per_day ? `${p.writes_per_day} changes a day` : "",
   ].filter(Boolean).join(" · ");
   return (

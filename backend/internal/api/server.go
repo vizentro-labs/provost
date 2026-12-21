@@ -369,7 +369,7 @@ func (s *Server) mountMCP() {
 				return nil, err
 			}
 			id.Denied = func(t *mcp.Tool) bool {
-				return pol != nil && pol.effect(agentAction(t.Method+" "+t.Path, t.Scope)) == effectDeny
+				return pol != nil && pol.deniedAlways(agentAction(t.Method+" "+t.Path, t.Scope))
 			}
 		}
 		return id, nil

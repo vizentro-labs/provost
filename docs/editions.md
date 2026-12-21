@@ -10,7 +10,7 @@ easy; taking a free one away upsets people, so when in doubt start paid-for-host
 | Tickets (including CSV import and linked help articles), portal, knowledge base, assets (register, relationships, CSV import, impact) | Custom roles (`custom_roles`) |
 | Forms and automation rules; teams (create, rename, members, leads) | SCIM user provisioning (`scim`) |
 | API, MCP server, assistant with your own key | Audit export, and audit streaming to a SIEM (`audit_export`) |
-| First-run setup and email and password sign-in | Agent governance (`agent_governance`): a policy per agent and connected app, human approval before chosen actions, limits, an activity report, and traces to your own OTLP endpoint |
+| First-run setup and email and password sign-in | Agent governance (`agent_governance`): a policy per agent and connected app, rules that depend on the ticket (priority, labels, type, the status it moves to), human approval before chosen actions, limits, an activity report, and traces to your own OTLP endpoint |
 | One sign-in provider (OIDC, Azure, Okta, Google or SAML) | Several sign-in providers (`multi_sso`) |
 | SLAs and SLA settings screens, reports, dashboards, approvals (change approval and approvals requested on any ticket) | Support, hosting, high availability (services, not code) |
 | Notification channels (Slack, Teams, Discord, email) and signed webhooks | Branding: your name, accent colour and logo on the console, portal, sign-in page and emails (`branding`) |

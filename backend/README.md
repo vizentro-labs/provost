@@ -289,6 +289,13 @@ tokens are not covered; `mcp_agents_only` keeps people's own tokens off `/mcp`.
 * **Policies.** A policy has an effect for changes (`allow`, `approve`, `deny`), rules per action (`GET /agents/actions`), limits per
   minute and changes per day. It only narrows what the token's scopes allow. One policy can be the default for agents without their own.
   REST and MCP go through the same check.
+* **Rules on the ticket.** `conditions` give an action a different effect on some tickets: closing a P4 password reset and closing a
+  P1 outage are the same action. Each names an action on one existing ticket (`ticket.update`, `ticket.transition`, `ticket.comment`,
+  `ticket.merge`, `ticket.link`), an effect, and what to match: `priority` (1-4), `labels` (any of them), `kinds`, and for
+  `ticket.transition` the status it moves `to`. They are checked in order before the per-action rules; the first that matches decides.
+  They match the ticket as stored, never values the agent sends, and are checked again against the ticket when an approved request
+  runs. To stop an agent lowering a priority to get past a rule, give `ticket.update` the same condition. Creating tickets and
+  changing many at once cannot have conditions.
 * **Approvals.** With `approve`, the request is stored and answered `202 pending_approval` with an `action_request_id` the agent can poll.
   The approvers the policy names decide, else the agent's owner, else any admin. Approving runs the stored request once, as the agent;
   it is refused as `stale` if the record changed after the agent asked, and the result names the fields that changed (for example "priority changed from P3 to P1"), from a copy of the record kept when the agent asked and cleared with the body. Scopes and policy are checked before it is
