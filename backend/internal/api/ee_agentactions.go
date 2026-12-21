@@ -556,8 +556,16 @@ func (s *Server) execApproved(ctx context.Context, h heldAction) (status string,
 	if err != nil {
 		return failed(err)
 	}
-	if pol != nil && pol.effect(action{Key: h.Action, Write: true, Holdable: true}) == effectDeny {
-		return failed(httpx.Forbidden("the agent's policy no longer allows this"))
+	if pol != nil {
+		var facts *ticketFacts
+		if h.Target.Type == "ticket" && conditionable[h.Action] && pol.hasConditions(h.Action) {
+			if facts, err = s.ticketFacts(ctx, p, h.Target.Ref, h.Action, h.Body); err != nil {
+				return failed(err)
+			}
+		}
+		if pol.effect(action{Key: h.Action, Write: true, Holdable: true}, facts) == effectDeny {
+			return failed(httpx.Forbidden("the agent's policy no longer allows this"))
+		}
 	}
 	p.RequestID = h.ID.String()
 	u, err := url.ParseRequestURI(h.Path)
