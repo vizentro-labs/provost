@@ -374,21 +374,38 @@ func TestHeldActionIsNotRunWhenThingsChanged(t *testing.T) {
 		tn.bind("agent", botID.String(), tn.policy(policyBody{"default_effect": "approve"}))
 		return botID, bot, x, hold(t, do("PATCH", "/api/v1/tickets/"+x.Number, bot, map[string]any{"title": "Changed"}))
 	}
-	check := func(x tk, id uuid.UUID, version int, want string) {
+	check := func(x tk, id uuid.UUID, version int, want string) actionReq {
 		t.Helper()
 		r := decide(id, owner, "approved")
 		expect(t, r, 200, "")
-		if a := getReq(t, id, owner); a.Status != want {
+		a := getReq(t, id, owner)
+		if a.Status != want {
 			t.Fatalf("want %s: %+v", want, a)
 		}
 		if g := tn.ticketNow(x); g.Version != version {
 			t.Fatalf("it ran: %+v", g)
 		}
+		return a
 	}
 
-	_, _, x, id := setup() // someone edits the ticket first
+	_, _, x, id := setup() // someone edits the ticket first: the approver is told what changed
 	expect(t, do("PATCH", "/api/v1/tickets/"+x.Number, tn.token, map[string]any{"title": "Mine"}), 200, "")
-	check(x, id, x.Version+1, "stale")
+	if a := check(x, id, x.Version+1, "stale"); a.Result != `title changed from "T" to "Mine" after the agent asked, so nothing was done` {
+		t.Fatalf("the result should name the field: %q", a.Result)
+	}
+
+	// A close held on a P3, then the outage grows: the approval does not close a P1.
+	x = tn.ticket(map[string]any{"title": "Wifi", "impact": 2, "urgency": 2})
+	closer, closerTok := tn.robot()
+	tn.bind("agent", closer.String(), tn.policy(policyBody{"default_effect": "approve"}))
+	id = hold(t, do("POST", "/api/v1/tickets/"+x.Number+"/transitions", closerTok, map[string]any{"to": "resolved", "resolution": "Fixed"}))
+	expect(t, do("PATCH", "/api/v1/tickets/"+x.Number, tn.token, map[string]any{"impact": 1, "urgency": 1}), 200, "")
+	now := tn.ticketNow(x)
+	a := check(x, id, x.Version+1, "stale")
+	want := fmt.Sprintf("priority changed from P%d to P%d", x.Priority, now.Priority)
+	if !strings.HasPrefix(a.Result, want) || !strings.Contains(a.Result, "impact changed from 2 to 1") || !strings.Contains(a.Result, "urgency changed from 2 to 1") {
+		t.Fatalf("want %q first, then impact and urgency: %q", want, a.Result)
+	}
 
 	botID, _, x, id := setup() // the token is revoked
 	_, err := pool.Exec(ctx, `UPDATE api_tokens SET revoked_at=now() WHERE user_id=$1`, botID)

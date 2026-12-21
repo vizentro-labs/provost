@@ -44,6 +44,7 @@ var versioned = map[string]bool{"ticket.update": true, "ticket.transition": true
 type heldTarget struct {
 	Type, Ref, Label string
 	Version          int
+	Snapshot         []byte // its fields as JSON, for saying later what changed
 }
 
 // findTarget resolves what a request acts on, with the agent's own access, so that an approver
@@ -68,19 +69,19 @@ func (s *Server) findTarget(r *http.Request, p *auth.Principal, typ, ref string)
 		if err != nil {
 			return t, err
 		}
-		t.Ref, t.Label, t.Version = tk.ID.String(), tk.Number+" "+tk.Title, tk.Version
+		t.Ref, t.Label, t.Version, t.Snapshot = tk.ID.String(), tk.Number+" "+tk.Title, tk.Version, snapshotOf(tk)
 	case "asset":
 		ci, err := s.cmdb.Get(r.Context(), p, uuid.MustParse(ref))
 		if err != nil {
 			return t, err
 		}
-		t.Label, t.Version = ci.Name, ci.Version
+		t.Label, t.Version, t.Snapshot = ci.Name, ci.Version, snapshotOf(ci)
 	case "article":
 		a, err := s.findArticle(r, s.pool, p, ref, false)
 		if err != nil {
 			return t, err
 		}
-		t.Ref, t.Label, t.Version = a.ID.String(), a.Title, a.Version
+		t.Ref, t.Label, t.Version, t.Snapshot = a.ID.String(), a.Title, a.Version, snapshotOf(a)
 	case "relationship":
 		return t, named(`SELECT a.name || ' ' || replace(r.type, '_', ' ') || ' ' || b.name FROM ci_relationships r JOIN cis a ON a.id = r.from_ci JOIN cis b ON b.id = r.to_ci
 			WHERE r.workspace_id=$1 AND r.id=$2`, p.WorkspaceID, ref)
@@ -215,9 +216,9 @@ func (s *Server) holdAction(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			}
 		}
 		if _, err := tx.Exec(r.Context(), `INSERT INTO agent_action_requests
-			(id, workspace_id, user_id, token_id, oauth_client, action, method, path, body, request_hash, target_type, target_ref, target_label, target_version, approver_ids, expires_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, id, p.WorkspaceID, p.UserID, p.TokenID, p.OAuthClient, act.Key, r.Method, uri, body, hash,
-			target.Type, target.Ref, target.Label, target.Version, approvers, expires); err != nil {
+			(id, workspace_id, user_id, token_id, oauth_client, action, method, path, body, request_hash, target_type, target_ref, target_label, target_version, approver_ids, expires_at, target_snapshot)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, id, p.WorkspaceID, p.UserID, p.TokenID, p.OAuthClient, act.Key, r.Method, uri, body, hash,
+			target.Type, target.Ref, target.Label, target.Version, approvers, expires, target.Snapshot); err != nil {
 			return err
 		}
 		if err := audit.Record(r.Context(), tx, p.WorkspaceID, p, audit.Entry{Action: "agent_action.requested", EntityType: "agent_action", EntityID: &id,
@@ -465,9 +466,9 @@ func (s *Server) decideActionRequest(w http.ResponseWriter, r *http.Request, p *
 		var agent uuid.UUID
 		err := tx.QueryRow(r.Context(), `SELECT CASE WHEN a.status='pending' AND a.expires_at <= now() THEN 'expired' ELSE a.status END, `+canDecideSQL+`,
 			(SELECT w.agents_paused_at IS NOT NULL FROM workspaces w WHERE w.id = a.workspace_id), a.user_id, a.oauth_client,
-			a.id, a.token_id, a.action, a.method, a.path, a.body, a.target_type, a.target_ref, a.target_version
+			a.id, a.token_id, a.action, a.method, a.path, a.body, a.target_type, a.target_ref, a.target_version, a.target_snapshot
 			FROM agent_action_requests a WHERE a.workspace_id=$1 AND a.id=$4 FOR UPDATE`, p.WorkspaceID, p.UserID, p.IsAdmin(), id).
-			Scan(&status, &may, &paused, &agent, &client, &h.ID, &h.TokenID, &h.Action, &h.Method, &h.Path, &h.Body, &h.Target.Type, &h.Target.Ref, &h.Target.Version)
+			Scan(&status, &may, &paused, &agent, &client, &h.ID, &h.TokenID, &h.Action, &h.Method, &h.Path, &h.Body, &h.Target.Type, &h.Target.Ref, &h.Target.Version, &h.Target.Snapshot)
 		if err == pgx.ErrNoRows || (err == nil && !may) {
 			return httpx.NotFound("action request")
 		}
@@ -578,7 +579,7 @@ func (s *Server) execApproved(ctx context.Context, h heldAction) (status string,
 			return failed(err)
 		}
 		if now.Version != h.Target.Version {
-			return "stale", nil, "it changed after the agent asked, so nothing was done"
+			return "stale", nil, staleResult(h.Target.Snapshot, now.Snapshot)
 		}
 		r.Header.Set("If-Match", `"`+strconv.Itoa(h.Target.Version)+`"`) // and the route checks it again, under its lock
 	}
@@ -590,7 +591,11 @@ func (s *Server) execApproved(ctx context.Context, h heldAction) (status string,
 	result = rec.body.String()
 	switch {
 	case rec.code == http.StatusPreconditionFailed:
-		return "stale", &rec.code, "it changed after the agent asked, so nothing was done"
+		now, err := s.findTarget(r, p, h.Target.Type, h.Target.Ref)
+		if err != nil {
+			return "stale", &rec.code, staleResult(nil, nil)
+		}
+		return "stale", &rec.code, staleResult(h.Target.Snapshot, now.Snapshot)
 	case rec.code >= 500:
 		return "unknown", &rec.code, "the server failed while doing this; check whether the change was made"
 	case rec.code >= 400:
@@ -632,7 +637,7 @@ func cleanAgentData(ctx context.Context, pool *pgxpool.Pool) error {
 	for _, q := range []string{
 		`UPDATE agent_action_requests SET status='expired' WHERE status='pending' AND expires_at <= now()`,
 		`UPDATE agent_action_requests SET status='unknown', result='the server stopped while doing this; check whether the change was made' WHERE status='running' AND decided_at < now() - interval '5 minutes'`,
-		`UPDATE agent_action_requests SET body=NULL, result='' WHERE status NOT IN ('pending','running') AND (body IS NOT NULL OR result <> '') AND coalesce(decided_at, expires_at) < now() - interval '30 days'`,
+		`UPDATE agent_action_requests SET body=NULL, target_snapshot=NULL, result='' WHERE status NOT IN ('pending','running') AND (body IS NOT NULL OR target_snapshot IS NOT NULL OR result <> '') AND coalesce(decided_at, expires_at) < now() - interval '30 days'`,
 		`DELETE FROM agent_activity WHERE ctid = ANY(ARRAY(SELECT ctid FROM agent_activity WHERE created_at < now() - interval '90 days' LIMIT 50000))`,
 		`DELETE FROM agent_usage_daily WHERE day < current_date - 90`,
 	} {
