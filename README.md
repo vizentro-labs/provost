@@ -19,7 +19,7 @@ Run it yourself (see [Installation](#installation)), or let us run it for you: h
 
 Provost is a Go service backed by PostgreSQL. The React console and portal are built into the same binary, so a deployment is one process and one database.
 
-It is early software (version 0.3). The core is AGPL-3.0. A few features aimed at larger organisations are under a separate licence in `ee/`; see [Free and paid](#free-and-paid).
+It is early software. The core is AGPL-3.0. A few features aimed at larger organisations are under a separate licence in `ee/`; see [Free and paid](#free-and-paid).
 
 ## Installation
 
@@ -85,17 +85,7 @@ Open <http://localhost:8081/> and sign in with the password `provost-demo-passwo
 
 ## Free and paid
 
-Day-to-day service desk features are free. Features mainly needed by larger organisations need a licence. Details in [`docs/editions.md`](docs/editions.md).
-
-| Free (AGPL-3.0) | Paid (Provost Enterprise Licence) |
-|---|---|
-| Tickets, portal, knowledge base, assets, approvals | Custom roles |
-| Forms, routing, automation, SLAs, dashboards | SCIM user provisioning |
-| REST API, MCP server, assistant with your own AI key | Audit log export, and streaming to a SIEM |
-| One single sign-on provider | More than one single sign-on provider |
-| Email, Slack, Teams, Discord and webhooks | Agent policies, approvals, limits, activity and traces |
-| Pausing all AI agents | Your own name, colour and logo |
-| Downloading all your data | Scheduled Parquet export; asset sync from Microsoft Intune |
+Day-to-day service desk features are free. Features mainly needed by larger organisations need a licence. [`docs/editions.md`](docs/editions.md) lists which features are which.
 
 Self-hosted installs unlock paid features with a signed licence key, checked offline. An admin pastes it in Admin › Settings › Licence, or the server reads it from `PROVOST_LICENCE`. Questions: <support@vizentro.com>.
 
