@@ -228,14 +228,75 @@ func SafeHTTPClient(allowPrivate bool) *http.Client {
 	}
 }
 
+// Special-purpose ranges (IANA special-purpose address registries) that the
+// netip Is* helpers do not flag but that are never a legitimate public target.
+var (
+	blockedV4 = mustPrefixes(
+		"0.0.0.0/8",       // "this network"
+		"100.64.0.0/10",   // shared address space (CGNAT)
+		"192.0.0.0/24",    // IETF protocol assignments
+		"192.0.2.0/24",    // TEST-NET-1
+		"192.88.99.0/24",  // deprecated 6to4 relay anycast
+		"198.18.0.0/15",   // benchmarking
+		"198.51.100.0/24", // TEST-NET-2
+		"203.0.113.0/24",  // TEST-NET-3
+		"240.0.0.0/4",     // reserved, incl. limited broadcast
+	)
+	blockedV6 = mustPrefixes(
+		"2001::/23",     // IETF protocol assignments (Teredo, ORCHID, ...)
+		"2001:db8::/32", // documentation
+		"2002::/16",     // 6to4: embeds an arbitrary IPv4 address
+		"3fff::/20",     // documentation
+	)
+	// Only 2000::/3 is allocated as global unicast. Everything outside it is
+	// refused, which covers site-local fec0::/10, IPv4-compatible ::/96, SIIT
+	// ::ffff:0:0:0/96, local-use NAT64 64:ff9b:1::/48, discard 100::/64, etc.
+	globalUnicastV6 = netip.MustParsePrefix("2000::/3")
+	// Well-known NAT64 prefix (RFC 6052). DNS64 networks hand it out for
+	// public hosts, so it is allowed only when the embedded IPv4 is public.
+	nat64WellKnown = netip.MustParsePrefix("64:ff9b::/96")
+)
+
+func mustPrefixes(ss ...string) []netip.Prefix {
+	out := make([]netip.Prefix, len(ss))
+	for i, s := range ss {
+		out[i] = netip.MustParsePrefix(s)
+	}
+	return out
+}
+
+// blockedIP reports whether host is anything other than a public unicast IP
+// literal. It is an allowlist: unknown or special-purpose ranges are refused.
 func blockedIP(host string) bool {
 	a, err := netip.ParseAddr(host)
-	if err != nil {
+	if err != nil || a.Zone() != "" {
 		return true
 	}
+	return !publicAddr(a)
+}
+
+func publicAddr(a netip.Addr) bool {
 	a = a.Unmap()
-	return a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() ||
-		a.IsMulticast() || a.IsUnspecified() || a.IsInterfaceLocalMulticast()
+	if a.Is6() && nat64WellKnown.Contains(a) {
+		b := a.As16()
+		return publicAddr(netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]}))
+	}
+	if !a.IsGlobalUnicast() || a.IsPrivate() {
+		return false
+	}
+	blocked := blockedV4
+	if a.Is6() {
+		if !globalUnicastV6.Contains(a) {
+			return false
+		}
+		blocked = blockedV6
+	}
+	for _, p := range blocked {
+		if p.Contains(a) {
+			return false
+		}
+	}
+	return true
 }
 
 // ValidateWebhookURL performs the static checks done at subscription time.
