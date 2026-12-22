@@ -364,6 +364,9 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		}
 		target = *in.UserID
 	}
+	if p.TokenKind == "assertion" && target == p.UserID { // it would outlive the key pair behind it
+		return httpx.Forbidden("a key-pair access token cannot create long-lived tokens for its own account")
+	}
 	// A token can never mint a more powerful token than itself.
 	scopes := in.Scopes
 	if len(scopes) == 0 && !p.IsAdmin() {
@@ -381,13 +384,19 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	expires := s.tokenExpiry(in.ExpiresInDays, f)
 	nets := parseCIDRs(in.AllowedCIDRs, f)
+	if len(in.AllowedCIDRs) == 0 {
+		nets = append(nets, p.AllowedNets...) // same limits as the token making it
+	}
+	if f["allowed_cidrs"] == "" && !p.Narrower(nets) {
+		f["allowed_cidrs"] = "must be within the ranges your own token is limited to"
+	}
 	if len(f) > 0 {
 		return httpx.Invalid(f)
 	}
 	plain, hash, prefix := auth.NewToken()
-	dto := tokenDTO{ID: uuid.Must(uuid.NewV7()), UserID: target, Name: in.Name, Prefix: prefix, ExpiresAt: expires, AllowedIPs: in.AllowedCIDRs}
-	if dto.AllowedIPs == nil {
-		dto.AllowedIPs = []string{}
+	dto := tokenDTO{ID: uuid.Must(uuid.NewV7()), UserID: target, Name: in.Name, Prefix: prefix, ExpiresAt: expires, AllowedIPs: []string{}}
+	for _, n := range nets {
+		dto.AllowedIPs = append(dto.AllowedIPs, n.String())
 	}
 	err := db.WithTx(r.Context(), s.pool, func(tx pgx.Tx) error {
 		var role, ukind, enforce string
@@ -415,7 +424,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			return err
 		}
 		return audit.Record(r.Context(), tx, p.WorkspaceID, p, audit.Entry{Action: "token.created", EntityType: "token", EntityID: &dto.ID,
-			Data: map[string]any{"user_id": target, "name": in.Name, "scopes": dto.Scopes, "kind": dto.Kind, "expires_at": expires, "allowed_cidrs": in.AllowedCIDRs}})
+			Data: map[string]any{"user_id": target, "name": in.Name, "scopes": dto.Scopes, "kind": dto.Kind, "expires_at": expires, "allowed_cidrs": dto.AllowedIPs}})
 	})
 	if err != nil {
 		return err
@@ -462,16 +471,25 @@ func (s *Server) revokeToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	if err != nil {
 		return err
 	}
+	if p.ViaApp() && id != p.TokenID {
+		return httpx.Forbidden("a connected app can only revoke its own token")
+	}
 	err = db.WithTx(r.Context(), s.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(r.Context(), `
+		var family *uuid.UUID
+		err := tx.QueryRow(r.Context(), `
 			UPDATE api_tokens SET revoked_at = now()
-			WHERE workspace_id = $1 AND id = $2 AND revoked_at IS NULL AND ($3 OR user_id = $4)`,
-			p.WorkspaceID, id, p.IsAdmin(), p.UserID)
+			WHERE workspace_id = $1 AND id = $2 AND revoked_at IS NULL AND ($3 OR user_id = $4) RETURNING oauth_family`,
+			p.WorkspaceID, id, p.IsAdmin(), p.UserID).Scan(&family)
+		if err == pgx.ErrNoRows {
+			return httpx.NotFound("token")
+		}
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return httpx.NotFound("token")
+		if family != nil { // or the app would refresh its way to a new one
+			if _, err := tx.Exec(r.Context(), `DELETE FROM oauth_refresh_tokens WHERE family_id=$1`, *family); err != nil {
+				return err
+			}
 		}
 		return audit.Record(r.Context(), tx, p.WorkspaceID, p, audit.Entry{Action: "token.revoked", EntityType: "token", EntityID: &id})
 	})
@@ -526,6 +544,12 @@ func (s *Server) rotateToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		}
 		if err != nil {
 			return err
+		}
+		if p.TokenKind == "assertion" && dto.UserID == p.UserID {
+			return httpx.Forbidden("a key-pair access token cannot rotate its own account's long-lived tokens")
+		}
+		if id != p.TokenID && !p.Narrower(nets) {
+			return httpx.Forbidden("this token works from more addresses than yours; rotate it with that token or one without an address limit")
 		}
 		// A token may rotate itself, an admin may rotate anything, but a narrower
 		// token must not mint a copy of a broader sibling (which would escalate).

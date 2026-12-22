@@ -247,16 +247,16 @@ func (s *Server) downloadAttachment(w http.ResponseWriter, r *http.Request, p *a
 		name, ctype string
 		size        int64
 		internal    bool
-		requester   bool
+		visible     bool
 		data        []byte
 	)
 	err = s.pool.QueryRow(r.Context(), `
-		SELECT a.filename, a.content_type, a.size_bytes, a.internal, COALESCE(t.requester_id = $3 OR t.submitted_by = $3, false), b.data
+		SELECT a.filename, a.content_type, a.size_bytes, a.internal, COALESCE(`+ticket.SeenBy(p, "t", "$3")+`, false), b.data
 		FROM ticket_attachments a
 		JOIN tickets t ON t.workspace_id = a.workspace_id AND t.id = a.ticket_id
 		JOIN attachment_blobs b ON b.attachment_id = a.id
-		WHERE a.workspace_id = $1 AND a.id = $2`, p.WorkspaceID, id, p.UserID).Scan(&name, &ctype, &size, &internal, &requester, &data)
-	if err == pgx.ErrNoRows || (err == nil && p.IsRequester() && (internal || !requester)) {
+		WHERE a.workspace_id = $1 AND a.id = $2`, p.WorkspaceID, id, p.UserID).Scan(&name, &ctype, &size, &internal, &visible, &data)
+	if err == pgx.ErrNoRows || (err == nil && (!visible || (internal && p.IsRequester()))) {
 		return httpx.NotFound("attachment")
 	}
 	if err != nil {
@@ -285,14 +285,13 @@ func (s *Server) deleteAttachment(w http.ResponseWriter, r *http.Request, p *aut
 	}
 	err = db.WithTx(r.Context(), s.pool, func(tx pgx.Tx) error {
 		var ticketID, uploader uuid.UUID
-		var requester bool
-		var internal bool
+		var visible, internal bool
 		var name string
 		err := tx.QueryRow(r.Context(), `
-			SELECT a.ticket_id, a.uploader_id, a.filename, a.internal, COALESCE(t.requester_id = $3 OR t.submitted_by = $3, false) FROM ticket_attachments a
+			SELECT a.ticket_id, a.uploader_id, a.filename, a.internal, COALESCE(`+ticket.SeenBy(p, "t", "$3")+`, false) FROM ticket_attachments a
 			JOIN tickets t ON t.workspace_id = a.workspace_id AND t.id = a.ticket_id
-			WHERE a.workspace_id=$1 AND a.id=$2 FOR UPDATE OF a`, p.WorkspaceID, id, p.UserID).Scan(&ticketID, &uploader, &name, &internal, &requester)
-		if err == pgx.ErrNoRows || (err == nil && p.IsRequester() && (internal || !requester)) {
+			WHERE a.workspace_id=$1 AND a.id=$2 FOR UPDATE OF a`, p.WorkspaceID, id, p.UserID).Scan(&ticketID, &uploader, &name, &internal, &visible)
+		if err == pgx.ErrNoRows || (err == nil && (!visible || (internal && p.IsRequester()))) {
 			return httpx.NotFound("attachment")
 		}
 		if err != nil {

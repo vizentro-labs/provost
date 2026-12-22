@@ -102,3 +102,44 @@ func TestAuthenticationAndAutomation(t *testing.T) {
 		t.Fatal("missing From must fail")
 	}
 }
+
+// Only what the receiving server itself reports may vouch for the sender.
+func TestForgedAuthenticationResults(t *testing.T) {
+	const from = "From: ceo@corp.example\r\n"
+	fail := "Authentication-Results: mx.example.com; dmarc=fail header.from=corp.example"
+	for name, headers := range map[string]string{
+		"a second header, sent with the message": from + fail + "\r\nAuthentication-Results: mx.example.com; dmarc=pass header.from=corp.example\r\n",
+		"inside a comment":                       from + fail + " (policy; dmarc=pass header.from=corp.example)\r\n",
+		"inside a nested comment":                from + fail + " (a (b) ; dmarc=pass)\r\n",
+		"inside a quoted string":                 from + "Authentication-Results: mx; spf=pass smtp.mailfrom=\"x; dmarc=pass\"@evil.example\r\n",
+		"an escaped quote":                       from + "Authentication-Results: mx; spf=pass smtp.mailfrom=\"x\\\"; dmarc=pass\"@evil.example\r\n",
+		"as another method's property":           from + "Authentication-Results: mx; spf=pass smtp.mailfrom=dmarc=pass@evil.example\r\n",
+		"for another domain":                     from + "Authentication-Results: mx; dmarc=pass header.from=evil.example\r\n",
+		"dkim signed by a lookalike":             from + "Authentication-Results: mx; dkim=pass header.d=notcorp.example\r\n",
+	} {
+		m, err := Parse([]byte(headers + "Subject: x\r\n\r\nplain"))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if m.Authenticated() {
+			t.Errorf("%s: must not authenticate", name)
+		}
+	}
+	for name, ar := range map[string]string{
+		"dmarc with a comment": "mx; spf=fail (no) smtp.mailfrom=x@y; dmarc=pass (p=REJECT sp=NONE) header.from=corp.example",
+		"parent domain":        "mx; dmarc=pass header.from=example",
+		"dkim identity":        "mx; dkim=pass header.i=@corp.example header.s=s1",
+		"dkim after a failure": "mx; dkim=fail header.d=list.example; dkim = pass header.d=corp.example",
+	} {
+		m, err := Parse([]byte(from + "Authentication-Results: " + ar + "\r\nSubject: x\r\n\r\nplain"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !m.Authenticated() {
+			t.Errorf("%s: should authenticate", name)
+		}
+	}
+	if _, err := Parse([]byte(from + "From: other@evil.example\r\nSubject: x\r\n\r\nplain")); err == nil {
+		t.Error("two From headers must be refused")
+	}
+}

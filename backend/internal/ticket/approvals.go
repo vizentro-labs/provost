@@ -15,7 +15,7 @@ import (
 // reviewed, not whatever the ticket says later.
 const planHashSQL = `ticket_plan_hash(t.title, t.description, t.impact, t.urgency, t.ci_id, t.category, t.custom)`
 
-// checkApprovals is the gate on scheduling a change: when the workspace requires
+// checkApprovals is the gate on scheduling a change and on starting it: when the workspace requires
 // approval, the change needs at least one approval and none may still be
 // pending, rejected or stale. A rejected approval must be cancelled (or the
 // change reworked and re-approved) before the change can move on. An approval is
@@ -44,13 +44,13 @@ func checkApprovals(ctx context.Context, tx pgx.Tx, t *Ticket, custom json.RawMe
 	}
 	switch {
 	case rejected > 0:
-		return httpx.Conflict("approval_rejected", "a rejected approval blocks scheduling; cancel it or rework the change and request approval again")
+		return httpx.Conflict("approval_rejected", "a rejected approval blocks this change; cancel it or rework the change and request approval again")
 	case pending > 0:
 		return httpx.Conflict("approval_pending", "waiting on approval from the requested approvers")
 	case stale > 0:
 		return httpx.Conflict("approval_stale", "the change was edited after it was approved; request approval again for the current plan")
 	case approved == 0:
-		return httpx.Conflict("approval_required", "a change needs at least one approval before it can be scheduled (POST /tickets/{ref}/approvals)")
+		return httpx.Conflict("approval_required", "a change needs at least one approval before it can be scheduled or started (POST /tickets/{ref}/approvals)")
 	}
 	return nil
 }

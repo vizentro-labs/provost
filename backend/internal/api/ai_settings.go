@@ -115,7 +115,11 @@ func (s *Server) putAISettings(w http.ResponseWriter, r *http.Request, p *auth.P
 		newKey = strings.TrimSpace(*in.APIKey)
 	}
 	var hasKey bool
-	_ = s.pool.QueryRow(r.Context(), `SELECT api_key_enc IS NOT NULL FROM workspace_ai WHERE workspace_id=$1`, p.WorkspaceID).Scan(&hasKey)
+	var curProvider, curURL string
+	if err := s.pool.QueryRow(r.Context(), `SELECT api_key_enc IS NOT NULL, provider, base_url FROM workspace_ai WHERE workspace_id=$1`, p.WorkspaceID).
+		Scan(&hasKey, &curProvider, &curURL); err != nil && err != pgx.ErrNoRows {
+		return err
+	}
 
 	f := map[string]string{}
 	if in.Provider != assistant.Anthropic && in.Provider != assistant.OpenAI {
@@ -142,6 +146,10 @@ func (s *Server) putAISettings(w http.ResponseWriter, r *http.Request, p *auth.P
 	}
 	if newKey == "" && !hasKey && !(in.Provider == assistant.OpenAI && in.BaseURL != "") {
 		f["api_key"] = "required"
+	}
+	// The stored key is never shown again, so it must not follow a change of address either.
+	if newKey == "" && hasKey && (in.Provider != curProvider || (in.BaseURL != curURL && !sameHost(in.BaseURL, curURL))) {
+		f["api_key"] = "enter it again: the provider or address changed"
 	}
 	if len(f) > 0 {
 		return httpx.Invalid(f)

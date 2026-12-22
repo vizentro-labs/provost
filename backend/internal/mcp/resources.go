@@ -48,8 +48,8 @@ func (s *Server) readResource(r *http.Request, id *Identity, uri string) (map[st
 		}
 		inner, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, "http://provost.internal"+k.Path+url.PathEscape(ref), nil)
 		inner.Header.Set("Authorization", r.Header.Get("Authorization"))
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			inner.Header.Set("X-Forwarded-For", xff)
+		if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+			inner.Header["X-Forwarded-For"] = xff
 		}
 		s.forwardClientIP(r, inner)
 		inner.RemoteAddr = r.RemoteAddr

@@ -244,7 +244,7 @@ paths:
     get: { summary: 'Whether the assistant has a model key (set by an admin, or by the operator) and whether you can configure it', responses: { '200': { description: '{enabled, can_configure}' } } }
   /api/v1/settings/ai:
     get: { summary: 'AI assistant settings: provider, model, base URL, whether a key is set and its last characters, and the response time limit in seconds (5 to 28); never the key (admin)', responses: { '200': { description: ok } } }
-    put: { summary: 'Bring your own key: provider (anthropic or openai-compatible), model, base_url, api_key (omit to keep the stored one). Stored encrypted (admin)', responses: { '200': { description: ok }, '422': { description: invalid }, '503': { description: PROVOST_SECRET_KEY not set } } }
+    put: { summary: 'Bring your own key: provider (anthropic or openai-compatible), model, base_url, api_key (omit to keep the stored one; required again when the provider or the server in base_url changes). Stored encrypted (admin)', responses: { '200': { description: ok }, '422': { description: invalid }, '503': { description: PROVOST_SECRET_KEY not set } } }
     delete: { summary: Remove the workspace key; the assistant stops answering unless the operator set one (admin), responses: { '200': { description: ok } } }
   /api/v1/settings/ai/test:
     post: { summary: Make one tiny model call to check the key works (admin), responses: { '200': { description: ok }, '502': { description: the model rejected it }, '503': { description: not configured } } }
@@ -380,7 +380,7 @@ paths:
     get: { summary: 'List your sign-in sessions (SSO, key-pair)', responses: { '200': { description: ok } } }
     delete: { summary: 'Log out everywhere: revoke all your sessions', responses: { '200': { description: '{revoked: n}' } } }
   /api/v1/auth/logout: { post: { summary: 'End the current session', responses: { '204': { description: ended }, '400': { $ref: '#/components/responses/Problem' } } } }
-  /api/v1/users/{id}/revoke-tokens: { post: { summary: 'Revoke a user''s tokens immediately; body {kinds:[...]} optional (admin)', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: '{revoked: n}' } } } }
+  /api/v1/users/{id}/revoke-tokens: { post: { summary: 'Revoke a user''s tokens and connected apps immediately; body {kinds:[...]} optional (admin)', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: '{revoked: n}' } } } }
   /api/v1/audit/export: { get: { summary: 'Stream the audit log as NDJSON, oldest first; resume with after=<id> (admin)', responses: { '200': { description: application/x-ndjson } } } }
   /api/v1/service-accounts:
     get: { summary: List service accounts and agents (admin), responses: { '200': { description: ok } } }

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -222,15 +223,22 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	return nil
 }
 
-// revokeSessions ends all of the caller's sign-in sessions ("log out everywhere").
+// revokeSessions ends all of the caller's sign-in sessions ("log out everywhere"), and the access of the apps
+// connected from them: an app approved in a stolen session would otherwise keep refreshing its access.
 func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {
-	n, err := s.revokeKinds(r, p, p.UserID, []string{"session", "assertion"})
+	if p.ViaApp() {
+		return httpx.Forbidden("a connected app cannot end the person's sessions")
+	}
+	n, err := s.revokeKinds(r, p, p.UserID, []string{"session", "assertion", "oauth"})
 	if err != nil {
 		return err
 	}
 	httpx.WriteJSON(w, 200, map[string]any{"revoked": n})
 	return nil
 }
+
+// tokenKinds are the kinds of token a person or service account can hold.
+var tokenKinds = []string{"pat", "service", "session", "assertion", "oauth"}
 
 // revokeUserTokens is the offboarding switch: end a user's sessions and, by
 // default, every other token they hold, immediately.
@@ -248,10 +256,10 @@ func (s *Server) revokeUserTokens(w http.ResponseWriter, r *http.Request, p *aut
 		}
 	}
 	if len(in.Kinds) == 0 {
-		in.Kinds = []string{"pat", "service", "session", "assertion"}
+		in.Kinds = tokenKinds
 	}
 	for _, k := range in.Kinds {
-		if !slices.Contains([]string{"pat", "service", "session", "assertion"}, k) {
+		if !slices.Contains(tokenKinds, k) {
 			return httpx.Invalid(map[string]string{"kinds": "unknown token kind: " + k})
 		}
 	}
@@ -270,6 +278,15 @@ func (s *Server) revokeUserTokens(w http.ResponseWriter, r *http.Request, p *aut
 	return nil
 }
 
+// dropOAuthGrants removes what a connected app could still turn into a new access token for user.
+func dropOAuthGrants(ctx context.Context, tx pgx.Tx, ws, user uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM oauth_refresh_tokens WHERE workspace_id=$1 AND user_id=$2`, ws, user); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM oauth_codes WHERE workspace_id=$1 AND user_id=$2`, ws, user)
+	return err
+}
+
 func (s *Server) revokeKinds(r *http.Request, p *auth.Principal, user uuid.UUID, kinds []string) (int64, error) {
 	var n int64
 	err := db.WithTx(r.Context(), s.pool, func(tx pgx.Tx) error {
@@ -279,6 +296,11 @@ func (s *Server) revokeKinds(r *http.Request, p *auth.Principal, user uuid.UUID,
 			return err
 		}
 		n = tag.RowsAffected()
+		if slices.Contains(kinds, "oauth") {
+			if err := dropOAuthGrants(r.Context(), tx, p.WorkspaceID, user); err != nil {
+				return err
+			}
+		}
 		return audit.Record(r.Context(), tx, p.WorkspaceID, p, audit.Entry{Action: "tokens.bulk_revoked", EntityType: "user", EntityID: &user,
 			Data: map[string]any{"kinds": kinds, "count": n}})
 	})

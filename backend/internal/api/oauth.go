@@ -274,6 +274,9 @@ func (s *Server) oauthApprove(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if p.Kind != "human" || (p.TokenKind != "pat" && p.TokenKind != "session") {
 		return httpx.Forbidden("only a person signed in with a session or personal token can approve an app")
 	}
+	if len(p.AllowedNets) > 0 { // the app's own tokens carry no address limit
+		return httpx.Forbidden("a token limited to certain addresses cannot approve an app; sign in instead")
+	}
 	var in authzParams
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
@@ -473,13 +476,14 @@ func (s *Server) grantRefresh(w http.ResponseWriter, r *http.Request) {
 	s.writeIssued(w, out, scopes)
 }
 
-// oauthRevoke (RFC 7009): always 200, whether or not the token existed.
+// oauthRevoke (RFC 7009): always 200, whether or not the token existed. A refresh token ends its whole grant,
+// even one that was already rotated.
 func (s *Server) oauthRevoke(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err == nil {
 		tok := r.PostForm.Get("token")
 		h := hashStr(tok)
 		_, _ = s.pool.Exec(r.Context(), `UPDATE api_tokens SET revoked_at = now() WHERE token_hash=$1 AND kind='oauth' AND revoked_at IS NULL`, h)
-		_, _ = s.pool.Exec(r.Context(), `WITH f AS (DELETE FROM oauth_refresh_tokens WHERE token_hash=$1 RETURNING family_id)
+		_, _ = s.pool.Exec(r.Context(), `WITH f AS (DELETE FROM oauth_refresh_tokens WHERE family_id = (SELECT family_id FROM oauth_refresh_tokens WHERE token_hash=$1) RETURNING family_id)
 			UPDATE api_tokens SET revoked_at = now() WHERE oauth_family IN (SELECT family_id FROM f) AND revoked_at IS NULL`, h)
 		s.auth.InvalidateAll()
 	}

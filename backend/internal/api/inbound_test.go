@@ -21,7 +21,7 @@ func TestInboundEmailToTicket(t *testing.T) {
 	_, agentTok := tn.newUser("agent", "ann")
 	msg := func(m map[string]any) resp { return do("POST", "/api/v1/inbound/email", gw, m) }
 	good := func(from, subject, text, id string) map[string]any {
-		return map[string]any{"from": from, "subject": subject, "text": text, "message_id": id, "auth_results": "mx.example.com; dmarc=pass header.from=" + from[strings.Index(from, "@")+1:]}
+		return map[string]any{"from": from, "subject": subject, "text": text, "message_id": id, "auth_results": "mx.example.com; dmarc=pass header.from=" + strings.TrimSuffix(from[strings.Index(from, "@")+1:], ">")}
 	}
 
 	expect(t, do("POST", "/api/v1/inbound/email", agentTok, good("a@x.test", "s", "t", "<1@x>")), 403, "forbidden") // needs the scope

@@ -265,6 +265,9 @@ func (s *Server) saveSSOProvider(w http.ResponseWriter, r *http.Request, p *auth
 		if in.Active != nil {
 			cur.Active = *in.Active
 		}
+		if !creating && !isSAML && in.ClientSecret == nil && issuer != cur.Issuer && !sameHost(issuer, cur.Issuer) {
+			f["client_secret"] = "enter it again: the identity provider's address changed"
+		}
 		if len(f) > 0 {
 			return httpx.Invalid(f)
 		}
