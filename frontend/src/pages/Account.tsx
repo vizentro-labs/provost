@@ -60,7 +60,7 @@ function Sessions() {
       {all && (
         <Dialog open onOpenChange={(o) => !o && setAll(false)}>
           <DialogContent title="Sign out everywhere?">
-            <p className="text-sm text-mute">Every browser and device where you are signed in is signed out, including this one. Your API tokens keep working.</p>
+            <p className="text-sm text-mute">Every browser and device where you are signed in is signed out, including this one, and the apps you connected lose access. Your API tokens keep working.</p>
             {endAll.isError && <p role="alert" className="mt-2 text-sm text-red">{(endAll.error as Error).message}</p>}
             <div className="mt-4 flex justify-end gap-2"><Button onClick={() => setAll(false)}>Cancel</Button><Button variant="danger" busy={endAll.isPending} onClick={() => endAll.mutate()}>Sign out everywhere</Button></div>
           </DialogContent>

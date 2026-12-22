@@ -359,8 +359,8 @@ func (s *Server) call(r *http.Request, t *Tool, args map[string]any) map[string]
 	inner.Header.Set("Authorization", r.Header.Get("Authorization"))
 	// Forward the proxy header untouched: the REST layer decides whether to trust it,
 	// so MCP can never launder a forged client address past a token IP allowlist.
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		inner.Header.Set("X-Forwarded-For", xff)
+	if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+		inner.Header["X-Forwarded-For"] = xff
 	}
 	s.forwardClientIP(r, inner)
 	if rid := r.Header.Get("X-Request-ID"); rid != "" {

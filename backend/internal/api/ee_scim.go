@@ -568,7 +568,7 @@ func (s *Server) scimCreateUser(w http.ResponseWriter, r *http.Request, p *auth.
 		cur := &urow{email: *a.email}
 		name, given, family := a.displayFor(cur)
 		if reactivated {
-			out, err = scanU(tx.QueryRow(r.Context(), `UPDATE users SET name=$3, given_name=$4, family_name=$5, role=$6, active=$7, external_id=coalesce($8, external_id), updated_at=now()
+			out, err = scanU(tx.QueryRow(r.Context(), `UPDATE users SET name=$3, given_name=$4, family_name=$5, role=$6, custom_role_id=CASE WHEN role=$6 THEN custom_role_id END, active=$7, external_id=coalesce($8, external_id), updated_at=now()
 				WHERE workspace_id=$1 AND id=$2 RETURNING `+urowCols, p.WorkspaceID, existing.id, name, given, family, role, active, a.externalID))
 		} else {
 			out, err = scanU(tx.QueryRow(r.Context(), `INSERT INTO users (id, workspace_id, email, name, given_name, family_name, kind, role, active, external_id)
@@ -639,7 +639,7 @@ func (s *Server) scimUpdateUser(w http.ResponseWriter, r *http.Request, p *auth.
 			ext = nil
 		}
 		name, given, family := a.displayFor(cur)
-		out, err = scanU(tx.QueryRow(r.Context(), `UPDATE users SET email=$3, name=$4, given_name=$5, family_name=$6, role=$7, active=$8, external_id=$9, updated_at=now()
+		out, err = scanU(tx.QueryRow(r.Context(), `UPDATE users SET email=$3, name=$4, given_name=$5, family_name=$6, role=$7, custom_role_id=CASE WHEN role=$7 THEN custom_role_id END, active=$8, external_id=$9, updated_at=now()
 			WHERE workspace_id=$1 AND id=$2 RETURNING `+urowCols, p.WorkspaceID, cur.id, email, name, given, family, role, active, ext))
 		if err != nil {
 			return err
@@ -673,7 +673,10 @@ func (s *Server) scimUpdateUser(w http.ResponseWriter, r *http.Request, p *auth.
 // revokeAllTokens ends every session and token a deprovisioned user holds.
 func revokeAllTokens(r *http.Request, tx pgx.Tx, ws, user uuid.UUID) error {
 	_, err := tx.Exec(r.Context(), `UPDATE api_tokens SET revoked_at = now() WHERE workspace_id=$1 AND user_id=$2 AND revoked_at IS NULL`, ws, user)
-	return err
+	if err != nil {
+		return err
+	}
+	return dropOAuthGrants(r.Context(), tx, ws, user)
 }
 
 func (s *Server) scimDeleteUser(w http.ResponseWriter, r *http.Request, p *auth.Principal) error {

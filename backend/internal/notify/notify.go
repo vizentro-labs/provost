@@ -712,18 +712,22 @@ func slackBody(m Message) []byte {
 	for _, l := range m.Lines {
 		text += "\n>" + strings.ReplaceAll(slackEscape(l), "\n", "\n>")
 	}
-	b, _ := json.Marshal(map[string]any{"text": fmt.Sprintf("[%s] %s: %s", m.Number, m.Title, m.Headline),
+	b, _ := json.Marshal(map[string]any{"text": slackEscape(fmt.Sprintf("[%s] %s: %s", m.Number, m.Title, m.Headline)),
 		"blocks": []any{map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": text}}}})
 	return b
 }
 
+// teamsText keeps text people typed from turning into a link that hides where it goes: a TextBlock renders
+// [label](address), so a zero-width space goes between the two halves.
+func teamsText(s string) string { return strings.ReplaceAll(s, "](", "]\u200b(") }
+
 func teamsBody(m Message) []byte {
 	card := []any{
-		map[string]any{"type": "TextBlock", "weight": "Bolder", "size": "Medium", "wrap": true, "text": fmt.Sprintf("[%s] %s", m.Number, m.Title)},
-		map[string]any{"type": "TextBlock", "wrap": true, "text": m.Headline},
+		map[string]any{"type": "TextBlock", "weight": "Bolder", "size": "Medium", "wrap": true, "text": teamsText(fmt.Sprintf("[%s] %s", m.Number, m.Title))},
+		map[string]any{"type": "TextBlock", "wrap": true, "text": teamsText(m.Headline)},
 	}
 	for _, l := range m.Lines {
-		card = append(card, map[string]any{"type": "TextBlock", "wrap": true, "isSubtle": true, "text": l})
+		card = append(card, map[string]any{"type": "TextBlock", "wrap": true, "isSubtle": true, "text": teamsText(l)})
 	}
 	content := map[string]any{"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.4", "body": card}
 	if m.URL != "" {

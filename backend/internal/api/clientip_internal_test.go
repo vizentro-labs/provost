@@ -42,6 +42,17 @@ func TestClientIPHeader(t *testing.T) {
 	}
 }
 
+// A proxy may add its entry as a header line of its own; the client's line comes first and must not win.
+func TestClientIPRepeatedForwardedHeader(t *testing.T) {
+	s := &Server{cfg: &config.Config{TrustProxy: true}}
+	req := httptest.NewRequest("GET", "/", nil)
+	req.RemoteAddr = "172.16.0.9:4000"
+	req.Header["X-Forwarded-For"] = []string{"10.0.0.1", "203.0.113.9, 198.51.100.7"}
+	if got := s.clientIP(req); got != "198.51.100.7" {
+		t.Errorf("got %s, want the proxy's entry", got)
+	}
+}
+
 func TestHSTSOnlyOverHTTPS(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
 	for url, want := range map[string]bool{"https://desk.example.com": true, "http://localhost:8080": false, "": false} {

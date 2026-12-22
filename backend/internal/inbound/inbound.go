@@ -45,9 +45,16 @@ func Parse(raw []byte) (*Message, error) {
 		MessageID:     strings.TrimSpace(m.Header.Get("Message-Id")),
 		AutoSubmitted: strings.ToLower(strings.TrimSpace(m.Header.Get("Auto-Submitted"))),
 		Precedence:    strings.ToLower(strings.TrimSpace(m.Header.Get("Precedence"))),
-		AuthResults:   strings.Join(m.Header["Authentication-Results"], "; "),
 		InReplyTo:     msgIDs(m.Header.Get("In-Reply-To")),
 		References:    msgIDs(m.Header.Get("References")),
+	}
+	// Servers add their results at the top. Any further down came with the message, so the sender may have
+	// written them.
+	if ar := m.Header["Authentication-Results"]; len(ar) > 0 {
+		out.AuthResults = ar[0]
+	}
+	if len(m.Header["From"]) > 1 { // which one was checked is anyone's guess
+		return nil, ErrNoSender
 	}
 	if a, err := mail.ParseAddress(m.Header.Get("From")); err == nil {
 		out.From = a
@@ -284,10 +291,60 @@ func (m *Message) Automated() bool {
 	return strings.HasPrefix(local, "mailer-daemon@") || strings.HasPrefix(local, "postmaster@") || strings.HasPrefix(local, "no-reply@") || strings.HasPrefix(local, "noreply@")
 }
 
-var (
-	dmarcPass = regexp.MustCompile(`(?i)\bdmarc=pass\b`)
-	dkimPass  = regexp.MustCompile(`(?i)\bdkim=pass\b[^;]*?header\.(?:d|i)=@?([A-Za-z0-9.\-]+)`)
-)
+// authResult is one method's result in an Authentication-Results header, e.g. dkim=pass header.d=example.com.
+type authResult struct {
+	method, result string
+	props          map[string]string
+}
+
+// parseAuthResults reads an Authentication-Results value (RFC 8601). Comments and quoted strings can carry
+// text the sender chose, so they are dropped before anything is matched, and a result counts only at the
+// start of its own section.
+func parseAuthResults(v string) []authResult {
+	var b strings.Builder
+	depth, quoted := 0, false
+	for i := 0; i < len(v); i++ {
+		c := v[i]
+		switch {
+		case c == '\\' && (quoted || depth > 0):
+			i++
+		case quoted:
+			quoted = c != '"'
+		case c == '"' && depth == 0:
+			quoted = true
+			b.WriteByte('_') // the value was there, but is not used
+		case c == '(':
+			depth++
+		case c == ')' && depth > 0:
+			depth--
+			b.WriteByte(' ')
+		case depth == 0:
+			b.WriteByte(c)
+		}
+	}
+	var out []authResult
+	for _, sec := range strings.Split(strings.ToLower(b.String()), ";") {
+		words := strings.Fields(equalsRe.ReplaceAllString(sec, "="))
+		if len(words) == 0 {
+			continue
+		}
+		method, result, ok := strings.Cut(words[0], "=")
+		if !ok {
+			continue // the name of the server that did the checks
+		}
+		method, _, _ = strings.Cut(method, "/") // dkim/1
+		r := authResult{method, result, map[string]string{}}
+		for _, w := range words[1:] {
+			if k, val, ok := strings.Cut(w, "="); ok && r.props[k] == "" {
+				r.props[k] = val
+			}
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+var equalsRe = regexp.MustCompile(`\s*=\s*`)
 
 // Authenticated reports whether the Authentication-Results header (added by
 // the receiving mail server, not by the sender) shows the From domain passed
@@ -297,19 +354,33 @@ func (m *Message) Authenticated() bool {
 	if m.AuthResults == "" || m.From == nil {
 		return false
 	}
-	if dmarcPass.MatchString(m.AuthResults) {
-		return true
-	}
 	at := strings.LastIndex(m.From.Address, "@")
 	if at < 0 {
 		return false
 	}
 	from := strings.ToLower(m.From.Address[at+1:])
-	for _, g := range dkimPass.FindAllStringSubmatch(m.AuthResults, -1) {
-		d := strings.ToLower(strings.TrimPrefix(g[1], "@"))
-		if d == from || strings.HasSuffix(from, "."+d) || strings.HasSuffix(d, "."+from) {
-			return true
+	for _, r := range parseAuthResults(m.AuthResults) {
+		if r.result != "pass" {
+			continue
+		}
+		switch r.method {
+		case "dmarc":
+			d := domainPart(r.props["header.from"])
+			if d == "" || d == from || strings.HasSuffix(from, "."+d) {
+				return true
+			}
+		case "dkim":
+			d := domainPart(r.props["header.d"])
+			if d == "" {
+				d = domainPart(r.props["header.i"])
+			}
+			if d != "" && (d == from || strings.HasSuffix(from, "."+d) || strings.HasSuffix(d, "."+from)) {
+				return true
+			}
 		}
 	}
 	return false
 }
+
+// domainPart is the domain in "example.com", "@example.com" or "user@example.com".
+func domainPart(s string) string { return s[strings.LastIndex(s, "@")+1:] }

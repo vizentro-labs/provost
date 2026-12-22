@@ -416,6 +416,19 @@ func VisibleCond(a, ph string) string {
 		` OR ` + a + `.team_id IN (SELECT team_id FROM team_members WHERE user_id = ` + ph + `))`
 }
 
+// SeenBy is the SQL condition (on alias a of tickets) for the tickets p may see, whoever p is. Use it wherever
+// a query reaches a ticket without going through get; ph is the placeholder holding p's user id, and the
+// condition always mentions it.
+func SeenBy(p *auth.Principal, a, ph string) string {
+	switch {
+	case p.IsRequester():
+		return `(` + a + `.requester_id = ` + ph + ` OR ` + a + `.submitted_by = ` + ph + `)`
+	case Restricted(p):
+		return VisibleCond(a, ph)
+	}
+	return `(` + ph + `::uuid IS NOT NULL)`
+}
+
 // searchWindow bounds stage 1 of text search (see List).
 const searchWindow = 500
 
@@ -823,8 +836,9 @@ func (s *Service) Transition(ctx context.Context, p *auth.Principal, ref string,
 			}
 		}
 		// The approval gate runs on the custom fields this call leaves the change
-		// with, so a plan cannot be swapped in alongside the transition.
-		if cur.Kind == Change && in.To == Scheduled {
+		// with, so a plan cannot be swapped in alongside the transition. It runs again when work
+		// starts: a scheduled change can still be edited, which sends its approvals back.
+		if cur.Kind == Change && (in.To == Scheduled || in.To == Implementing) {
 			if err := checkApprovals(ctx, tx, cur, custom); err != nil {
 				return err
 			}
@@ -879,6 +893,11 @@ func (s *Service) Transition(ctx context.Context, p *auth.Principal, ref string,
 		}
 		if err := s.record(ctx, tx, p, upd, "ticket.transitioned", evt); err != nil {
 			return err
+		}
+		if len(customChanges) > 0 {
+			if err := s.reopenApprovals(ctx, tx, p, upd); err != nil {
+				return err
+			}
 		}
 		out = upd
 		return nil
@@ -1222,12 +1241,7 @@ func (s *Service) Links(ctx context.Context, p *auth.Principal, ref string) ([]L
 	if err != nil {
 		return nil, err
 	}
-	args := []any{a.ID}
-	vis := ""
-	if Restricted(p) {
-		args = append(args, p.UserID)
-		vis = " AND " + VisibleCond("t", "$2")
-	}
+	vis := " AND " + SeenBy(p, "t", "$2")
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, kind, number, title, status, type, direction FROM (
 			SELECT t.id, t.kind, t.number, t.title, t.status, l.type, 'out' AS direction, l.created_at
@@ -1235,7 +1249,7 @@ func (s *Service) Links(ctx context.Context, p *auth.Principal, ref string) ([]L
 			UNION ALL
 			SELECT t.id, t.kind, t.number, t.title, t.status, l.type, 'in', l.created_at
 			  FROM ticket_links l JOIN tickets t ON t.id = l.ticket_id WHERE l.linked_id = $1`+vis+`
-		) x ORDER BY created_at LIMIT 100`, args...)
+		) x ORDER BY created_at LIMIT 100`, a.ID, p.UserID)
 	if err != nil {
 		return nil, err
 	}

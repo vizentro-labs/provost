@@ -184,7 +184,7 @@ export function PeoplePage() {
       </Dialog>
       <Dialog open={!!cutting} onOpenChange={(o) => !o && setCutting(null)}>
         <DialogContent title={`Sign ${cutting?.name || cutting?.email} out everywhere?`}>
-          <p className="text-mute">Ends every session and revokes every API token they hold, straight away. Use it when someone leaves or a device is lost. They can sign in again unless you also deactivate them.</p>
+          <p className="text-mute">Ends every session and revokes every API token and connected app they hold, straight away. Use it when someone leaves or a device is lost. They can sign in again unless you also deactivate them.</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setCutting(null)}>Cancel</Button>
             <Button variant="danger" busy={cut.isPending} onClick={() => cut.mutate(cutting!)}>Sign out everywhere</Button>

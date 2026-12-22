@@ -217,8 +217,9 @@ func (s *Server) patchServiceAccount(w http.ResponseWriter, r *http.Request, p *
 		if in.Active != nil {
 			cur.Active = *in.Active
 		}
-		a, err = scanSA(tx.QueryRow(r.Context(), `UPDATE users SET name=$3, description=$4, role=$5, active=$6, owner_id=$7, updated_at=now()
-			WHERE workspace_id=$1 AND id=$2 RETURNING `+saCols, p.WorkspaceID, id, cur.Name, cur.Description, cur.Role, cur.Active, cur.OwnerID))
+		a, err = scanSA(tx.QueryRow(r.Context(), `UPDATE users SET name=$3, description=$4, role=$5, active=$6, owner_id=$7, updated_at=now(),
+			custom_role_id = CASE WHEN $8 THEN NULL ELSE custom_role_id END
+			WHERE workspace_id=$1 AND id=$2 RETURNING `+saCols, p.WorkspaceID, id, cur.Name, cur.Description, cur.Role, cur.Active, cur.OwnerID, in.Role != nil))
 		if err != nil {
 			return err
 		}

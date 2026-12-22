@@ -339,10 +339,24 @@ func (s *Service) Callback(ctx context.Context, q url.Values, cookie, ip, reques
 			}
 		}
 	}
+	if p.Type == "google" && !googleManages(email, raw) {
+		return nil, denied("sign in with your organisation's Google account", errors.New("no hd claim: not a Google Workspace account"))
+	}
 	// Email must be vouched for by the IdP. Entra tenants (we pin a single
 	// tenant issuer) administer their own addresses; others must say so.
 	verified := (c.EmailVerified != nil && *c.EmailVerified) || (p.Type == "azure" && c.EmailVerified == nil)
 	return s.complete(ctx, &p, Identity{Subject: c.Subject, Email: email, Name: c.Name, EmailVerified: verified, Claims: raw}, returnTo, ip, requestID)
+}
+
+// googleManages reports whether Google is the authority for the address: a Gmail address, or an account that
+// belongs to a Google Workspace organisation (the hd claim). Anyone can open a personal Google account under a
+// work address they could once receive mail at, and it stays theirs after they leave.
+func googleManages(email string, claims map[string]any) bool {
+	if strings.HasSuffix(email, "@gmail.com") || strings.HasSuffix(email, "@googlemail.com") {
+		return true
+	}
+	hd, _ := claims["hd"].(string)
+	return hd != ""
 }
 
 // Identity is what a login protocol (OIDC or SAML) established about the person.
@@ -471,7 +485,7 @@ func (s *Service) resolveUser(ctx context.Context, tx pgx.Tx, p *Provider, c cla
 		return uuid.Nil, false, err
 	}
 	if !created && p.SyncRole && mapped && role != curRole {
-		if _, err := tx.Exec(ctx, `UPDATE users SET role=$3, updated_at=now() WHERE workspace_id=$1 AND id=$2`, p.workspaceID, userID, role); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE users SET role=$3, custom_role_id=NULL, updated_at=now() WHERE workspace_id=$1 AND id=$2`, p.workspaceID, userID, role); err != nil {
 			return uuid.Nil, false, err
 		}
 	}

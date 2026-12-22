@@ -126,6 +126,8 @@ var returnsSecret = map[string]bool{
 	"POST /api/v1/tokens":                     true,
 	"POST /api/v1/tokens/{id}/rotate":         true,
 	"POST /api/v1/service-accounts/{id}/keys": true,
+	"POST /api/v1/webhooks":                   true, // the signing secret
+	"POST /api/v1/oauth/authorize":            true, // the authorization code
 }
 
 type routeInfo struct{ pattern string }
@@ -211,9 +213,12 @@ func (s *Server) clientIP(r *http.Request) string {
 		}
 	}
 	if s.cfg.TrustProxy {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			return strings.TrimSpace(parts[len(parts)-1])
+		// A proxy may append its entry as a header line of its own, after the client's.
+		if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+			parts := strings.Split(xff[len(xff)-1], ",")
+			if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {
+				return last
+			}
 		}
 	}
 	h, _, err := net.SplitHostPort(r.RemoteAddr)

@@ -79,6 +79,21 @@ func (p *Principal) AllowsIP(ip string) bool {
 	}
 	return false
 }
+
+// Narrower reports whether every range in nets lies inside p's own source-address allowlist, so that a
+// token made with p works from nowhere p does not. No ranges means "any address".
+func (p *Principal) Narrower(nets []netip.Prefix) bool {
+	if len(p.AllowedNets) == 0 {
+		return true
+	}
+	for _, n := range nets {
+		if !slices.ContainsFunc(p.AllowedNets, func(own netip.Prefix) bool { return own.Bits() <= n.Bits() && own.Contains(n.Addr()) }) {
+			return false
+		}
+	}
+	return len(nets) > 0
+}
+
 func (p *Principal) IsAdmin() bool     { return slices.Contains(p.Scopes, "admin") }
 func (p *Principal) IsRequester() bool { return p.Role == "requester" }
 
