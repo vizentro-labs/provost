@@ -542,7 +542,7 @@ paths:
   /api/v1/action-requests:
     get: { summary: 'Agent actions waiting for approval or decided: your own to decide, or everything with all=true (admin). An agent sees its own', parameters: [{ $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' }, { name: status, in: query, schema: { enum: [pending, closed] } }, { name: all, in: query, schema: { type: boolean } }], responses: { '200': { description: page } } }
   /api/v1/action-requests/{id}:
-    get: { summary: 'One agent action request and its outcome', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }
+    get: { summary: 'One agent action request and its outcome. raw_body is the body exactly as the agent sent it; body is the same, parsed', parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { description: ok } } }
   /api/v1/action-requests/{id}/decision:
     post: { summary: 'Approve or reject an agent action; approving runs it once, as the agent. Only people named as approver, never an agent or app', parameters: [{ $ref: '#/components/parameters/Id' }], requestBody: { content: { application/json: { schema: { type: object, required: [decision], properties: { decision: { enum: [approved, rejected] }, comment: { type: string, maxLength: 5000 } } } } } }, responses: { '200': { description: ok } } }
   /api/v1/audit/streams:

@@ -503,6 +503,34 @@ func TestHoldingChecksTheRequestFirst(t *testing.T) {
 	}
 }
 
+func TestApproverSeesTheRequestItself(t *testing.T) {
+	tn := newTenant(t)
+	x, y := tn.ticket(map[string]any{"title": "One"}), tn.ticket(map[string]any{"title": "Two"})
+	botID, bot := tn.robot()
+	tn.bind("agent", botID.String(), tn.policy(policyBody{"default_effect": "approve"}))
+	owner := tn.mintKind(tn.admin, "session")
+	see := func(id uuid.UUID) (d struct {
+		Label  string `json:"action_label"`
+		Raw    string `json:"raw_body"`
+		Method string
+		Path   string
+	}) {
+		do("GET", "/api/v1/action-requests/"+id.String(), owner, nil).into(&d)
+		return d
+	}
+	links := "/api/v1/tickets/" + x.Number + "/links"
+	raw := `{ "ticket":"nobody", "ticket":"` + y.Number + `" }` // parsing would hide the first
+	if d := see(hold(t, do("POST", links, bot, json.RawMessage(raw)))); d.Label != "Link tickets" || !strings.Contains(d.Raw, `"nobody"`) || d.Method != "POST" || d.Path != links {
+		t.Fatalf("link: %+v", d)
+	}
+	if d := see(hold(t, do("DELETE", links, bot, map[string]any{"ticket": y.Number}))); d.Label != "Remove a link between tickets" || d.Method != "DELETE" {
+		t.Fatalf("unlink: %+v", d)
+	}
+	if d := see(hold(t, do("DELETE", "/api/v1/tickets/"+x.Number+"/kb/"+uuid.NewString(), bot, nil))); d.Label != "Unlink a help article from a ticket" || d.Raw != "" {
+		t.Fatalf("unlink article: %+v", d)
+	}
+}
+
 func TestApproversAreEmailed(t *testing.T) {
 	tn := newTenant(t)
 	f := newFakeSMTP(t)

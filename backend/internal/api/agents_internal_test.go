@@ -46,3 +46,29 @@ func TestEveryWriteRouteHasAnAction(t *testing.T) {
 		}
 	}
 }
+
+// An action can cover several routes. An approver must be able to tell them apart by name.
+func TestRequestsOfOneActionReadDifferently(t *testing.T) {
+	byAction := map[string][]string{}
+	for route, key := range writeActions {
+		if holdable[key] {
+			byAction[key] = append(byAction[key], route)
+		}
+	}
+	for key, routes := range byAction {
+		seen := map[string]string{}
+		for _, route := range routes {
+			method, path, _ := strings.Cut(route, " ")
+			label := requestLabel(key, method, "/api/v1"+path+"?x=1")
+			if other := seen[label]; other != "" {
+				t.Errorf("%q names both %s and %s: add them to requestLabels", label, other, route)
+			}
+			seen[label] = route
+		}
+	}
+	for route := range requestLabels {
+		if writeActions[route] == "" {
+			t.Errorf("requestLabels names %s, which is not a route", route)
+		}
+	}
+}

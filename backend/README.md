@@ -297,7 +297,7 @@ tokens are not covered; `mcp_agents_only` keeps people's own tokens off `/mcp`.
   runs. To stop an agent lowering a priority to get past a rule, give `ticket.update` the same condition. Creating tickets and
   changing many at once cannot have conditions.
 * **Approvals.** With `approve`, the request is stored and answered `202 pending_approval` with an `action_request_id` the agent can poll.
-  The approvers the policy names decide, else the agent's owner, else any admin. Approving runs the stored request once, as the agent;
+  The approvers the policy names decide, else the agent's owner, else any admin. They see its fields with names for ids, and the raw request (method, path and body as sent). Approving runs the stored request once, as the agent;
   it is refused as `stale` if the record changed after the agent asked, and the result names the fields that changed (for example "priority changed from P3 to P1"), from a copy of the record kept when the agent asked and cleared with the body. Scopes and policy are checked before it is
   stored, the body only when it runs: a request with a mistake in it can be approved and then end as `failed`, with nothing changed. Requests expire after 24 hours. Agents and apps can never decide.
 * **Activity.** Each request is recorded for 90 days with its action, target, outcome and duration, not its content.

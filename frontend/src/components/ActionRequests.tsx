@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/input";
 import { List } from "@/components/ui/list";
 
 export type ActionRequest = {
-  id: string; agent_name: string; app: string; action: string; action_label: string; method: string; path: string; body: Record<string, unknown> | null; names?: Record<string, string>;
+  id: string; agent_name: string; app: string; action: string; action_label: string; method: string; path: string; body: Record<string, unknown> | null; raw_body: string; names?: Record<string, string>;
   target_type: string; target_ref: string; target_label: string; status: string; approvers: string[]; decided_by: string | null; decided_at: string | null; comment: string;
   result_status: number | null; result: string; can_decide: boolean; created_at: string; expires_at: string;
 };
@@ -39,14 +39,29 @@ function Value({ v, names }: { v: unknown; names: Record<string, string> }) {
   return <span className="whitespace-pre-wrap break-words">{names[String(v)] ?? String(v)}</span>;
 }
 
-/** What the agent sent, field by field and in full: the approver decides on exactly this. */
-function Details({ r }: { r: ActionRequest }) {
+/** What the agent sent, field by field and in full. */
+function Fields({ r }: { r: ActionRequest }) {
   const body = Object.entries(r.body ?? {});
+  const article = r.path.match(/^\/api\/v1\/tickets\/[^/]+\/kb\/([^/?]+)/)?.[1]; // named only in the path
+  if (article) body.unshift(["article", article]);
   if (!body.length) return <p className="text-mute">{r.method === "DELETE" ? "This removes it." : "No further details."}</p>;
   return (
     <dl className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
       {body.map(([k, v]) => <div key={k} className="contents"><dt className="text-mute">{word(k)}</dt><dd className="min-w-0"><Value v={v} names={r.names ?? {}} /></dd></div>)}
     </dl>
+  );
+}
+
+/** The readable fields, and the stored request itself: approving runs exactly this. */
+function Details({ r }: { r: ActionRequest }) {
+  return (
+    <>
+      <Fields r={r} />
+      <details className="mt-3">
+        <summary className="w-fit cursor-pointer text-mute hover:text-ink">Raw request</summary>
+        <pre tabIndex={0} aria-label="Raw request" className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-paper p-3 font-mono text-[12px]">{`${r.method} ${r.path}${r.raw_body && `\n\n${r.raw_body}`}`}</pre>
+      </details>
+    </>
   );
 }
 

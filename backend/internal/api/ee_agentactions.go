@@ -229,7 +229,7 @@ func (s *Server) holdAction(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if err != nil {
 			return err
 		}
-		lines := []string{who + " wants to: " + labelOf(act.Key)}
+		lines := []string{who + " wants to: " + requestLabel(act.Key, r.Method, uri)}
 		if target.Label != "" {
 			lines = append(lines, "On: "+target.Label)
 		}
@@ -263,6 +263,50 @@ func labelOf(key string) string {
 	return key
 }
 
+// requestLabels says what a request does where its action covers several routes, so that an approver
+// can tell linking from unlinking. TestRequestsOfOneActionReadDifferently fails when one is missing.
+var requestLabels = map[string]string{
+	"POST /tickets/{ref}/links":             "Link tickets",
+	"DELETE /tickets/{ref}/links":           "Remove a link between tickets",
+	"POST /tickets/{ref}/approvals":         "Ask for approval",
+	"DELETE /approvals/{id}":                "Cancel an approval request",
+	"POST /cis/{id}/relationships":          "Relate assets",
+	"DELETE /relationships/{id}":            "Remove a relationship between assets",
+	"POST /kb/articles":                     "Create a help article",
+	"PATCH /kb/articles/{ref}":              "Edit a help article",
+	"POST /kb/articles/{ref}/publish":       "Publish a help article",
+	"POST /kb/articles/{ref}/unpublish":     "Unpublish a help article",
+	"POST /kb/articles/{ref}/archive":       "Archive a help article",
+	"POST /tickets/{ref}/kb":                "Link a help article to a ticket",
+	"DELETE /tickets/{ref}/kb/{article_id}": "Unlink a help article from a ticket",
+	"POST /views":                           "Create a view",
+	"PATCH /views/{id}":                     "Edit a view",
+	"DELETE /views/{id}":                    "Delete a view",
+	"POST /dashboards":                      "Create a dashboard",
+	"PATCH /dashboards/{id}":                "Edit a dashboard",
+	"DELETE /dashboards/{id}":               "Delete a dashboard",
+	"POST /replies":                         "Create a saved reply",
+	"PATCH /replies/{id}":                   "Edit a saved reply",
+	"DELETE /replies/{id}":                  "Delete a saved reply",
+	"PUT /teams/{id}/members/{user_id}":     "Add or change a team member",
+	"DELETE /teams/{id}/members/{user_id}":  "Remove a team member",
+}
+
+// requestLabel names one request, else its action.
+func requestLabel(key, method, uri string) string {
+	path, _, _ := strings.Cut(strings.TrimPrefix(uri, "/api/v1"), "?")
+	have := strings.Split(path, "/")
+	for pattern, label := range requestLabels {
+		m, route, _ := strings.Cut(pattern, " ")
+		if m == method && slices.EqualFunc(strings.Split(route, "/"), have, func(want, got string) bool {
+			return want == got || strings.HasPrefix(want, "{")
+		}) {
+			return label
+		}
+	}
+	return labelOf(key)
+}
+
 // ------------------------------------------------------------- reading them
 
 type actionRequestDTO struct {
@@ -275,6 +319,7 @@ type actionRequestDTO struct {
 	Method       string            `json:"method"`
 	Path         string            `json:"path"`
 	Body         json.RawMessage   `json:"body"`
+	RawBody      string            `json:"raw_body"`        // body exactly as the agent sent it: parsing it can drop repeated keys and digits
 	Names        map[string]string `json:"names,omitempty"` // what the ids in path and body stand for; only for those who decide
 	TargetType   string            `json:"target_type"`
 	TargetRef    string            `json:"target_ref"`
@@ -310,9 +355,9 @@ func scanActionRequest(p *auth.Principal) pgx.RowToFunc[*actionRequestDTO] {
 		err := r.Scan(&d.ID, &d.AgentID, &d.AgentName, &d.App, &d.Action, &d.Method, &d.Path, &body, &d.TargetType, &d.TargetRef, &d.TargetLabel, &d.Status,
 			&d.Approvers, &d.DecidedBy, &d.DecidedAt, &d.Comment, &d.ResultStatus, &d.Result, &d.CreatedAt, &d.ExpiresAt, &d.CanDecide)
 		if len(bytes.TrimSpace(body)) > 0 {
-			d.Body = body
+			d.Body, d.RawBody = body, string(body)
 		}
-		d.ActionLabel = labelOf(d.Action)
+		d.ActionLabel = requestLabel(d.Action, d.Method, d.Path)
 		// The response was written for the agent and may hold what this reader cannot see.
 		if d.AgentID != p.UserID && (d.ResultStatus == nil || *d.ResultStatus < 400) && d.Status == "done" {
 			d.Result = ""
