@@ -11,18 +11,18 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
-    "@radix-ui/react-slot": "^1.5.3",
-    "@tanstack/react-query": "^5.108.7",
-    "@tanstack/react-table": "^9.3.1",
+    "@radix-ui/react-slot": "^1.5.4",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-table": "^9.3.7",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "lucide-react": "^1.93.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-aria-components": "^1.23.0",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
-    "react-router-dom": "^7.18.7",
+    "react-router-dom": "^7.18.8",
     "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.7.3"
   },
@@ -30,10 +30,10 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "tailwindcss": "^4.3.5",
     "tailwindcss-react-aria-components": "^2.2.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   }
 }
